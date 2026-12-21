@@ -1,0 +1,24 @@
+Ink Master — Content Attribution
+================================
+
+Chinese character stroke medians
+------------------------------
+Source: hanzi-writer-data 2.0.1 (https://github.com/chanind/hanzi-writer-data),
+derived from Make Me a Hanzi (https://github.com/skishore/makemeahanzi).
+License: Arphic Public License (see the upstream ARPHICPL.TXT).
+Used for: Mandarin character stroke order and shape, and for the shared Hanzi
+glyphs in the Japanese JLPT N5 preview level.
+
+Japanese kana and Korean Hangul strokes
+---------------------------------------
+The hiragana, katakana, jamo and composed syllable strokes in the Japanese and
+Korean preview packs were hand-authored for this project as simplified practice
+approximations. They are not copied from a third-party dataset and are not
+claimed to be calligraphic reference data.
+
+Vocabulary, sentences and stories
+---------------------------------
+The starter vocabulary, example sentences and the Mandarin story "小明上山"
+were written for this project as preview content. The story has NOT yet been
+reviewed by a native speaker; the app displays a pending-review note for it.
+This is a starter preview pack, not the full HSK / JLPT / TOPIK curriculum.
