@@ -1,0 +1,702 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ink Master — Screen Concepts</title>
+<style>
+  :root {
+    --paper:#FAF7F0; --surface:#FFFFFF; --sunken:#F2EDE3;
+    --ink:#1C1917; --ink2:#57534E; --muted:#6B655D;
+    --border:#E4DDD0; --borderStrong:#CFC6B6;
+    --accent:#B45309; --accentSoft:#FBEBD7;
+    --success:#15803D; --successSoft:#E7F3EA;
+    --danger:#B91C1C; --dangerSoft:#FBE9E9;
+    --focus:#1D4ED8;
+    --ghost:rgba(28,25,23,.13); --ghostFaint:rgba(28,25,23,.07);
+    --gridLine:rgba(216,208,193,.75); --gridCenter:rgba(201,191,174,.85);
+    --ja:#4338CA; --ko:#0F766E;
+    --shadow:0 1px 2px rgba(28,25,23,.05), 0 18px 40px rgba(28,25,23,.09);
+    --mono:ui-monospace,SFMono-Regular,Menlo,monospace;
+  }
+  [data-theme="dark"] {
+    --paper:#12100E; --surface:#1C1917; --sunken:#26221E;
+    --ink:#F5F1E8; --ink2:#C4BDB2; --muted:#A8A29E;
+    --border:#332E28; --borderStrong:#4A443C;
+    --accent:#FBBF24; --accentSoft:#3A2A12;
+    --success:#4ADE80; --successSoft:#12291A;
+    --danger:#F87171; --dangerSoft:#331616;
+    --focus:#93C5FD;
+    --ghost:rgba(245,241,232,.13); --ghostFaint:rgba(245,241,232,.07);
+    --gridLine:rgba(138,129,117,.35); --gridCenter:rgba(138,129,117,.5);
+    --ja:#A5B4FC; --ko:#5EEAD4;
+    --shadow:0 1px 2px rgba(0,0,0,.4), 0 18px 40px rgba(0,0,0,.45);
+  }
+  * { box-sizing:border-box; }
+  html,body { margin:0; }
+  body {
+    background:var(--paper); color:var(--ink);
+    font-family:'Noto Sans CJK SC','Noto Sans SC','Noto Sans JP','Noto Sans KR',system-ui,-apple-system,sans-serif;
+    -webkit-font-smoothing:antialiased;
+    padding:40px 36px 56px;
+    transition:background .2s ease,color .2s ease;
+  }
+  .doc-head { max-width:1420px; margin:0 auto 28px; display:flex; align-items:flex-end; gap:24px; flex-wrap:wrap; }
+  .doc-head h1 { font-size:28px; line-height:34px; font-weight:600; margin:0 0 6px; letter-spacing:-.01em; }
+  .doc-head p { margin:0; color:var(--ink2); font-size:14px; line-height:22px; max-width:640px; }
+  .doc-head .meta { margin-left:auto; display:flex; gap:10px; align-items:center; }
+  .pill { display:inline-flex; align-items:center; gap:8px; height:36px; padding:0 14px; border-radius:999px;
+          border:1px solid var(--border); background:var(--surface); color:var(--ink2); font-size:13px; font-weight:500; }
+  .icon-btn { width:44px; height:44px; border-radius:999px; border:1px solid var(--border); background:var(--surface);
+              color:var(--ink); display:inline-flex; align-items:center; justify-content:center; cursor:pointer; }
+  .icon-btn:hover { border-color:var(--borderStrong); background:var(--sunken); }
+  .icon-btn:focus-visible { outline:2px solid var(--focus); outline-offset:2px; }
+  .icon-btn svg { width:22px; height:22px; }
+  .swatches { max-width:1420px; margin:0 auto 32px; display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+  .swatch { display:flex; align-items:center; gap:8px; font-size:12px; color:var(--muted); font-family:var(--mono); }
+  .swatch i { width:14px; height:14px; border-radius:4px; border:1px solid rgba(0,0,0,.08); }
+
+  .frames { display:flex; gap:26px; overflow-x:auto; padding:6px 4px 30px; margin:0; scroll-snap-type:x proximity; }
+  .frame-col { flex:0 0 auto; scroll-snap-align:start; }
+  .frame-label { display:flex; align-items:baseline; gap:10px; margin:0 0 10px 6px; }
+  .frame-label b { font-size:13px; font-weight:600; letter-spacing:.02em; text-transform:uppercase; color:var(--ink2); }
+  .frame-label span { font-size:12px; color:var(--muted); }
+
+  .phone {
+    width:360px; height:780px; border-radius:30px; background:var(--paper);
+    border:1px solid var(--border); box-shadow:var(--shadow);
+    overflow:hidden; position:relative; display:flex; flex-direction:column;
+  }
+  .statusbar { height:34px; flex:0 0 34px; display:flex; align-items:center; justify-content:space-between;
+               padding:0 20px; font-size:11px; font-weight:600; color:var(--ink2); letter-spacing:.04em; }
+  .statusbar .right { display:flex; align-items:center; gap:5px; }
+  .statusbar svg { width:14px; height:14px; }
+
+  .appbar { flex:0 0 auto; display:flex; align-items:center; gap:10px; padding:4px 16px 10px; min-height:52px; }
+  .appbar h2 { font-size:17px; line-height:24px; font-weight:600; margin:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .appbar .sub { font-size:12px; color:var(--muted); font-weight:400; margin-left:2px; }
+  .appbar .spacer { flex:1; }
+  .nav-icon { width:44px; height:44px; margin:-6px 0; border:0; background:transparent; color:var(--ink);
+              border-radius:999px; display:inline-flex; align-items:center; justify-content:center; cursor:pointer; }
+  .nav-icon:hover { background:var(--sunken); }
+  .nav-icon svg { width:22px; height:22px; }
+  .lang-chip { display:inline-flex; align-items:center; gap:7px; height:34px; padding:0 12px; border-radius:999px;
+               background:var(--accentSoft); border:1px solid var(--accent); color:var(--accent);
+               font-size:13px; font-weight:600; }
+  .lang-chip .dot { width:6px; height:6px; border-radius:999px; background:var(--accent); }
+  .lang-chip.ja { background:transparent; border-color:var(--ja); color:var(--ja); }
+  .lang-chip.ja .dot { background:var(--ja); }
+  .lang-chip.ko { background:transparent; border-color:var(--ko); color:var(--ko); }
+  .lang-chip.ko .dot { background:var(--ko); }
+
+  .screen { flex:1 1 auto; overflow-y:auto; overflow-x:hidden; scrollbar-width:none; padding:0 16px 20px; }
+  .screen::-webkit-scrollbar { display:none; }
+
+  .eyebrow { font-size:11px; letter-spacing:.09em; text-transform:uppercase; color:var(--muted); font-weight:600; }
+  .meta-line { font-size:12px; color:var(--muted); }
+  .h1 { font-size:28px; line-height:34px; font-weight:600; letter-spacing:-.01em; }
+  .h2 { font-size:20px; line-height:27px; font-weight:600; letter-spacing:-.005em; }
+  .body { font-size:14px; line-height:22px; color:var(--ink2); }
+
+  .card { background:var(--surface); border:1px solid var(--border); border-radius:20px; padding:16px; }
+  .card + .card { margin-top:10px; }
+  .btn { display:inline-flex; align-items:center; justify-content:center; gap:8px; height:46px; padding:0 20px;
+         border-radius:999px; border:1px solid var(--ink); background:var(--ink); color:var(--paper);
+         font:inherit; font-size:14px; font-weight:600; cursor:pointer; }
+  .btn svg { width:18px; height:18px; }
+  .btn.ghost { background:transparent; color:var(--ink); border-color:var(--borderStrong); }
+  .btn.small { height:38px; padding:0 16px; font-size:13px; }
+  .btn:focus-visible { outline:2px solid var(--focus); outline-offset:2px; }
+  .bar { height:6px; border-radius:999px; background:var(--sunken); overflow:hidden; }
+  .bar > i { display:block; height:100%; border-radius:999px; background:var(--accent); }
+  .bar > i.green { background:var(--success); }
+
+  /* ---------- Home ---------- */
+  .home-top { padding:2px 0 14px; display:flex; align-items:center; gap:12px; }
+  .home-top .brand { font-size:19px; font-weight:600; letter-spacing:-.01em; display:flex; align-items:center; gap:9px; }
+  .brand-mark { width:30px; height:30px; border-radius:9px; background:var(--ink); color:var(--paper);
+                display:inline-flex; align-items:center; justify-content:center; font-size:17px; font-weight:500; }
+  .goal-row { display:flex; align-items:center; gap:16px; padding:16px; }
+  .ring { --p:67; width:76px; height:76px; border-radius:999px; flex:0 0 76px; position:relative;
+          background:conic-gradient(var(--accent) calc(var(--p)*1%), var(--sunken) 0); }
+  .ring::after { content:""; position:absolute; inset:7px; border-radius:999px; background:var(--surface); }
+  .ring b { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; z-index:1;
+            font-size:16px; font-weight:600; font-variant-numeric:tabular-nums; }
+  .goal-copy { flex:1; min-width:0; }
+  .goal-copy .k { font-size:13px; font-weight:600; }
+  .goal-copy .v { font-size:12px; color:var(--muted); margin-top:3px; }
+  .continue-card { padding:0; overflow:hidden; }
+  .continue-main { display:flex; align-items:center; gap:14px; padding:18px 18px 14px; }
+  .glyph-box { width:74px; height:74px; flex:0 0 74px; border-radius:16px; background:var(--sunken);
+               border:1px solid var(--border); display:flex; align-items:center; justify-content:center;
+               font-size:46px; line-height:1; color:var(--ink); font-weight:400; }
+  .continue-main .t { font-size:16px; font-weight:600; }
+  .continue-main .m { font-size:12px; color:var(--muted); margin:3px 0 8px; }
+  .continue-foot { display:flex; align-items:center; justify-content:space-between; gap:12px;
+                   padding:12px 18px; border-top:1px solid var(--border); }
+  .continue-foot .note { font-size:12px; color:var(--muted); }
+  .section-head { display:flex; align-items:baseline; justify-content:space-between; margin:22px 2px 10px; }
+  .section-head .h2 { font-size:16px; }
+  .section-head a { font-size:12px; color:var(--muted); text-decoration:none; }
+  .level { display:flex; align-items:center; gap:14px; padding:14px 16px; }
+  .level .tag { width:46px; height:46px; flex:0 0 46px; border-radius:12px; background:var(--sunken);
+                display:flex; flex-direction:column; align-items:center; justify-content:center; gap:1px;
+                font-size:10px; font-weight:600; color:var(--ink2); letter-spacing:.04em; }
+  .level .tag b { font-size:13px; letter-spacing:.01em; color:var(--ink); }
+  .level .grow { flex:1; min-width:0; }
+  .level .line { display:flex; justify-content:space-between; align-items:baseline; margin-bottom:7px; }
+  .level .name { font-size:14px; font-weight:600; }
+  .level .count { font-size:11px; color:var(--muted); font-variant-numeric:tabular-nums; }
+  .level .pct { font-size:12px; color:var(--muted); margin-top:6px; font-variant-numeric:tabular-nums; }
+  .level.is-locked { opacity:.55; }
+
+  /* ---------- Practice ---------- */
+  .context { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:0 2px 12px; }
+  .context .l { font-size:12px; color:var(--muted); }
+  .context .l b { color:var(--ink2); font-weight:600; }
+  .context .r { font-size:12px; font-weight:600; color:var(--ink2); font-variant-numeric:tabular-nums; }
+  .canvas-wrap { display:flex; justify-content:center; padding:6px 0 2px; }
+  .canvas { width:100%; max-width:308px; aspect-ratio:1; position:relative; border-radius:14px;
+            background:var(--surface); border:1px solid var(--border); overflow:hidden; }
+  .canvas svg.grid, .canvas svg.strokes { position:absolute; inset:0; width:100%; height:100%; }
+  .canvas .ghost { position:absolute; inset:0; display:flex; align-items:center; justify-content:center;
+                   font-size:208px; line-height:1; color:var(--ghost); font-weight:400; }
+  .canvas .ghost.faint { color:var(--ghostFaint); }
+  .canvas .center-dot { position:absolute; left:50%; top:50%; width:7px; height:7px; margin:-3.5px 0 0 -3.5px;
+                        border-radius:999px; background:var(--borderStrong); }
+  .stroke-ink { fill:none; stroke:var(--ink); stroke-width:7.4; stroke-linecap:round; stroke-linejoin:round; }
+  .stroke-done { fill:none; stroke:var(--ink); stroke-opacity:.22; stroke-width:7.4; stroke-linecap:round; }
+  .stroke-hint { fill:none; stroke:var(--accent); stroke-opacity:.75; stroke-width:6.6; stroke-linecap:round;
+                 stroke-dasharray:5 5; }
+  .canvas-foot { display:flex; align-items:center; justify-content:space-between; padding:12px 4px 0; }
+  .stroke-count { font-size:12px; color:var(--muted); font-variant-numeric:tabular-nums; }
+  .dots { display:flex; gap:5px; }
+  .dots i { width:6px; height:6px; border-radius:999px; background:var(--borderStrong); }
+  .dots i.on { background:var(--accent); }
+  .dots i.done { background:var(--success); opacity:.55; }
+  .verdict { margin:14px 0 0; display:flex; align-items:center; gap:10px; padding:10px 14px; border-radius:12px;
+             background:var(--dangerSoft); color:var(--danger); font-size:13px; font-weight:500; }
+  .verdict.ok { background:var(--successSoft); color:var(--success); }
+  .verdict svg { width:18px; height:18px; flex:0 0 18px; }
+  .verdict .hintlink { margin-left:auto; font-size:12px; color:var(--ink2); text-decoration:underline; text-underline-offset:3px; }
+  .toolbar { margin-top:auto; flex:0 0 auto; border-top:1px solid var(--border); background:var(--paper);
+             display:flex; align-items:center; justify-content:space-between; padding:8px 12px 10px; }
+  .tool { flex:1; height:56px; border:0; background:transparent; color:var(--ink2); border-radius:12px;
+          display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px; cursor:pointer;
+          font:inherit; font-size:10px; letter-spacing:.02em; }
+  .tool svg { width:22px; height:22px; }
+  .tool:hover { background:var(--sunken); }
+  .tool.active { color:var(--accent); background:var(--accentSoft); }
+  .tool:disabled { opacity:.38; }
+
+  /* ---------- Sentence ---------- */
+  .sentence-canvas { max-width:236px; }
+  .sentence-canvas .ghost { font-size:150px; }
+  .chips { display:flex; flex-wrap:wrap; gap:5px; justify-content:center; margin-top:18px; }
+  .chip { width:44px; height:48px; border-radius:10px; border:1px solid var(--border); background:var(--surface);
+          display:flex; align-items:center; justify-content:center; font-size:24px; line-height:1; color:var(--ink); position:relative; }
+  .chip.done { background:var(--successSoft); border-color:var(--success); color:var(--success); }
+  .chip.current { border:2px solid var(--accent); background:var(--accentSoft); color:var(--accent); }
+  .chip.punct { border-color:transparent; background:transparent; width:22px; }
+  .chip .mark { position:absolute; right:4px; bottom:3px; width:5px; height:5px; border-radius:999px; background:var(--danger); }
+  .reading-row { display:flex; flex-wrap:wrap; gap:5px; justify-content:center; margin-top:10px; }
+  .reading-row span { width:44px; text-align:center; font-size:11px; color:var(--muted); font-variant-numeric:tabular-nums; }
+  .reading-row span.punct { width:22px; }
+  .translation { margin-top:16px; display:flex; align-items:center; gap:10px; padding:12px 14px;
+                 border:1px dashed var(--borderStrong); border-radius:12px; color:var(--muted); font-size:13px; }
+  .translation svg { width:18px; height:18px; flex:0 0 18px; }
+
+  /* ---------- Story ---------- */
+  .story-head { padding:2px 2px 14px; }
+  .level-chip { display:inline-flex; align-items:center; gap:6px; height:24px; padding:0 9px; border-radius:999px;
+                background:var(--accentSoft); color:var(--accent); border:1px solid transparent;
+                font-size:10px; font-weight:700; letter-spacing:.06em; }
+  .story-title { font-size:24px; line-height:32px; font-weight:600; margin:10px 0 6px; }
+  .story-body { font-size:16px; line-height:40px; color:var(--ink); }
+  .story-body p { margin:0 0 12px; }
+  .story-body ruby { ruby-position:over; }
+  .story-body rt { font-size:9.5px; line-height:1; color:var(--muted); font-weight:400; letter-spacing:.01em; }
+  .story-body .hl { background:var(--accentSoft); border-radius:4px; padding:0 2px; }
+  .reveal { margin-top:6px; padding:12px 14px; border-radius:12px; background:var(--sunken);
+            font-size:12px; color:var(--muted); display:flex; align-items:center; gap:8px; }
+  .reveal svg { width:16px; height:16px; flex:0 0 16px; }
+  .progress-note { display:flex; align-items:center; gap:10px; font-size:11px; color:var(--muted);
+                   padding:10px 2px 0; }
+
+  /* ---------- Progress ---------- */
+  .stat-grid { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .stat { padding:14px; }
+  .stat .k { font-size:11px; color:var(--muted); letter-spacing:.03em; text-transform:uppercase; font-weight:600; }
+  .stat .v { font-size:24px; font-weight:600; margin-top:6px; font-variant-numeric:tabular-nums; letter-spacing:-.01em; }
+  .stat .d { font-size:11px; color:var(--muted); margin-top:2px; }
+  .chart-card { padding:16px 14px 10px; }
+  .chart-head { display:flex; align-items:baseline; justify-content:space-between; margin-bottom:10px; }
+  .chart-head .h2 { font-size:15px; }
+  .chart-head span { font-size:11px; color:var(--muted); }
+  .legend { display:flex; gap:14px; margin-top:6px; font-size:10px; color:var(--muted); }
+  .legend i { display:inline-block; width:8px; height:8px; border-radius:2px; margin-right:5px; vertical-align:1px; }
+  .heat { display:grid; grid-auto-flow:column; grid-template-rows:repeat(7,1fr); gap:3px; margin-top:10px; }
+  .heat i { width:11px; height:11px; border-radius:3px; background:var(--sunken); }
+  .heat i.l1 { background:var(--accentSoft); }
+  .heat i.l2 { background:color-mix(in srgb, var(--accent) 38%, var(--paper)); }
+  .heat i.l3 { background:color-mix(in srgb, var(--accent) 68%, var(--paper)); }
+  .heat i.l4 { background:var(--accent); }
+  .weak-row { display:flex; align-items:center; gap:12px; padding:10px 0; border-bottom:1px solid var(--border); }
+  .weak-row:last-child { border-bottom:0; padding-bottom:0; }
+  .weak-row .g { font-size:22px; width:32px; text-align:center; }
+  .weak-row .n { flex:1; min-width:0; }
+  .weak-row .n b { display:block; font-size:12px; font-weight:600; }
+  .weak-row .n span { font-size:11px; color:var(--muted); }
+  .weak-row .v { font-size:12px; font-variant-numeric:tabular-nums; color:var(--ink2); }
+
+  .footnote { max-width:1420px; margin:26px auto 0; font-size:12px; line-height:20px; color:var(--muted);
+              border-top:1px solid var(--border); padding-top:16px; }
+  .footnote code { font-family:var(--mono); font-size:11px; color:var(--ink2); }
+
+  @media (prefers-reduced-motion: reduce) {
+    * { transition:none !important; animation:none !important; }
+  }
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-back" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-more" viewBox="0 0 24 24"><g fill="currentColor"><circle cx="12" cy="5" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="12" cy="19" r="1.5"/></g></symbol>
+    <symbol id="i-settings" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.1"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1 1.55V21a2 2 0 1 1-4 0v-.09a1.7 1.7 0 0 0-1.11-1.55 1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-1.55-1H3a2 2 0 1 1 0-4h.09A1.7 1.7 0 0 0 4.6 8.9a1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.7 1.7 0 0 0 8.96 4.6H9a1.7 1.7 0 0 0 1-1.55V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1 1.55 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.7 1.7 0 0 0-.34 1.87V9a1.7 1.7 0 0 0 1.55 1H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.51 1z"/></g></symbol>
+    <symbol id="i-undo" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></g></symbol>
+    <symbol id="i-eraser" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M20 20H8.6L3.3 14.7a2 2 0 0 1 0-2.9l6.5-6.5a2 2 0 0 1 2.9 0l6.6 6.6a2 2 0 0 1 0 2.9L12 20"/><path d="M7 11l6.5 6.5"/></g></symbol>
+    <symbol id="i-bulb" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6"/><path d="M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9c.5.35.85.9.95 1.5l.1.6h4.9l.1-.6c.1-.6.45-1.15.95-1.5A6 6 0 0 0 12 3z"/></g></symbol>
+    <symbol id="i-grid" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="1.5"/><path d="M12 4v16M4 12h16"/></g></symbol>
+    <symbol id="i-textsize" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 18L8 6l5 12"/><path d="M4.8 14h6.4"/><path d="M14.5 18l4-10 4 10"/><path d="M16 15h5"/></g></symbol>
+    <symbol id="i-eye" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M2.2 12S5.8 6 12 6s9.8 6 9.8 6-3.6 6-9.8 6S2.2 12 2.2 12z"/><circle cx="12" cy="12" r="3"/></g></symbol>
+    <symbol id="i-eyeoff" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M10.6 6.2A10.5 10.5 0 0 1 12 6c6.2 0 9.8 6 9.8 6a17 17 0 0 1-3 3.6"/><path d="M6.4 7.7A17 17 0 0 0 2.2 12S5.8 18 12 18a10.4 10.4 0 0 0 4.4-.95"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/><path d="M3 3l18 18"/></g></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 13l4.2 4.2L19 6.5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7.5V12l3.2 2"/></g></symbol>
+    <symbol id="i-target" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="1" fill="currentColor"/></g></symbol>
+    <symbol id="i-book" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15.5H6.5A2.5 2.5 0 0 0 4 21z"/><path d="M4 18.5V5.5"/><path d="M20 18.5H6.5"/></g></symbol>
+    <symbol id="i-pen" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12.5 20H21"/><path d="M16.4 3.6a2.1 2.1 0 0 1 3 3L7.5 18.5 3 20l1.5-4.5z"/></g></symbol>
+    <symbol id="i-chart" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V11"/><path d="M10 20V5"/><path d="M16 20v-6"/><path d="M21 20H3"/></g></symbol>
+    <symbol id="i-chevron" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15"/><path d="M13 6l6 6-6 6"/></g></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20.5 14.2A8.6 8.6 0 1 1 10.3 3a6.9 6.9 0 0 0 10.2 11.2z" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M18.7 5.3l-1.4 1.4M6.7 17.3l-1.4 1.4"/></g></symbol>
+    <symbol id="i-seal" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="9" r="6"/><path d="M8.4 13.5L7 21l5-2.6L17 21l-1.4-7.5"/><path d="M9.7 9l1.7 1.7 3.1-3.2"/></g></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="M7.5 10.5L12 15l4.5-4.5"/><path d="M4 21h16"/></g></symbol>
+    <symbol id="i-replay" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1L3.5 8.4"/><path d="M3.5 3.5v4.9h4.9"/></g></symbol>
+    <symbol id="i-wifi" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M4 9.5a12 12 0 0 1 16 0"/><path d="M7 13a8 8 0 0 1 10 0"/><path d="M10 16.4a3.6 3.6 0 0 1 4 0"/></g></symbol>
+    <symbol id="i-signal" viewBox="0 0 24 24"><g fill="currentColor"><rect x="3" y="14" width="3" height="6" rx="1"/><rect x="8" y="10" width="3" height="10" rx="1"/><rect x="13" y="6" width="3" height="14" rx="1"/><rect x="18" y="3" width="3" height="17" rx="1"/></g></symbol>
+    <symbol id="i-battery" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.6"><rect x="2.5" y="8" width="17" height="8" rx="2.2"/><path d="M21.5 11v2" stroke-linecap="round"/></g><rect x="4.5" y="10" width="11" height="4" rx="1" fill="currentColor"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5"/><circle cx="12" cy="7.8" r=".9" fill="currentColor" stroke="none"/></g></symbol>
+  </defs>
+</svg>
+
+<header class="doc-head">
+  <div>
+    <h1>Ink Master — Screen Concepts</h1>
+    <p>Static, offline mockups of the five core surfaces, built from <code>docs/05-design-system.md</code>. Paper-and-ink palette, one accent per language, canvas-first layout, and no decorative chrome.</p>
+  </div>
+  <div class="meta">
+    <span class="pill"><svg viewBox="0 0 24 24" style="width:14px;height:14px"><use href="#i-check"/></svg> Android · Compose</span>
+    <span class="pill">360 × 780 dp</span>
+    <button class="icon-btn" id="themeBtn" aria-label="Switch to dark theme" aria-pressed="false">
+      <svg id="themeIcon"><use href="#i-moon"/></svg>
+    </button>
+  </div>
+</header>
+
+<div class="swatches" aria-label="Core palette">
+  <span class="swatch"><i style="background:var(--paper)"></i>paper</span>
+  <span class="swatch"><i style="background:var(--surface)"></i>surface</span>
+  <span class="swatch"><i style="background:var(--ink)"></i>ink</span>
+  <span class="swatch"><i style="background:var(--accent)"></i>accent</span>
+  <span class="swatch"><i style="background:var(--success)"></i>success</span>
+  <span class="swatch"><i style="background:var(--danger)"></i>danger</span>
+  <span class="swatch"><i style="background:var(--ja)"></i>日本語</span>
+  <span class="swatch"><i style="background:var(--ko)"></i>한국어</span>
+</div>
+
+<main class="frames">
+
+  <!-- ============ HOME ============ -->
+  <div class="frame-col">
+    <div class="frame-label"><b>01 · Home</b><span>continue, goal, levels</span></div>
+    <div class="phone">
+      <div class="statusbar"><span>9:41</span><span class="right">
+        <svg><use href="#i-signal"/></svg><svg><use href="#i-wifi"/></svg><svg><use href="#i-battery"/></svg>
+      </span></div>
+      <div class="screen">
+        <div class="home-top">
+          <span class="brand"><span class="brand-mark">永</span>Ink Master</span>
+          <span style="flex:1"></span>
+          <span class="lang-chip" role="button" tabindex="0">中文
+            <svg viewBox="0 0 24 24" style="width:13px;height:13px"><use href="#i-chevron"/></svg>
+          </span>
+          <button class="nav-icon" aria-label="Settings"><svg><use href="#i-settings"/></svg></button>
+        </div>
+
+        <div class="meta-line" style="padding:0 2px 14px">Sunday, 20 Dec · 12 min today · <span style="color:var(--accent);font-weight:600">8 reviews due</span></div>
+
+        <div class="card continue-card">
+          <div class="continue-main">
+            <div class="glyph-box">永</div>
+            <div style="min-width:0;flex:1">
+              <div class="t">Continue practice</div>
+              <div class="m">HSK 1 · Character 3 · stroke 4</div>
+              <div class="bar"><i style="width:62%"></i></div>
+            </div>
+          </div>
+          <div class="continue-foot">
+            <span class="note">Last practiced 2 h ago</span>
+            <button class="btn small">Continue <svg><use href="#i-arrow"/></svg></button>
+          </div>
+        </div>
+
+        <div style="height:10px"></div>
+        <div class="card goal-row">
+          <div class="ring" style="--p:67"><b>8/12</b></div>
+          <div class="goal-copy">
+            <div class="k">Daily goal</div>
+            <div class="v">4 characters left · about 6 min</div>
+            <div class="bar" style="margin-top:10px"><i style="width:67%"></i></div>
+          </div>
+        </div>
+
+        <div class="section-head"><span class="h2">Levels</span><a href="#">All levels</a></div>
+
+        <div class="card level">
+          <div class="tag"><b>HSK</b>1</div>
+          <div class="grow">
+            <div class="line"><span class="name">HSK 1</span><span class="count">120 字</span></div>
+            <div class="bar"><i style="width:64%"></i></div>
+            <div class="pct">64% mastered · 77 characters</div>
+          </div>
+          <svg style="width:18px;height:18px;color:var(--muted)"><use href="#i-chevron"/></svg>
+        </div>
+        <div class="card level">
+          <div class="tag"><b>HSK</b>2</div>
+          <div class="grow">
+            <div class="line"><span class="name">HSK 2</span><span class="count">150 字</span></div>
+            <div class="bar"><i style="width:38%"></i></div>
+            <div class="pct">38% mastered · 57 characters</div>
+          </div>
+          <svg style="width:18px;height:18px;color:var(--muted)"><use href="#i-chevron"/></svg>
+        </div>
+        <div class="card level is-locked">
+          <div class="tag"><b>HSK</b>3</div>
+          <div class="grow">
+            <div class="line"><span class="name">HSK 3</span><span class="count">300 字</span></div>
+            <div class="bar"><i style="width:0%"></i></div>
+            <div class="pct">Not started</div>
+          </div>
+          <svg style="width:18px;height:18px;color:var(--muted)"><use href="#i-chevron"/></svg>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ PRACTICE ============ -->
+  <div class="frame-col">
+    <div class="frame-label"><b>02 · Practice</b><span>the hero surface</span></div>
+    <div class="phone">
+      <div class="statusbar"><span>9:41</span><span class="right">
+        <svg><use href="#i-signal"/></svg><svg><use href="#i-wifi"/></svg><svg><use href="#i-battery"/></svg>
+      </span></div>
+      <div class="appbar">
+        <button class="nav-icon" aria-label="Back"><svg><use href="#i-back"/></svg></button>
+        <h2>永 <span class="sub">yǒng · forever</span></h2>
+        <span class="spacer"></span>
+        <button class="nav-icon" aria-label="Character menu"><svg><use href="#i-more"/></svg></button>
+      </div>
+      <div style="height:2px;background:linear-gradient(90deg,var(--accent) 0 34%, transparent 34% 100%);margin:0 16px;border-radius:2px"></div>
+
+      <div class="screen" style="padding-top:12px;display:flex;flex-direction:column">
+        <div class="context">
+          <span class="l"><b>HSK 1</b> · Character 3 of 12</span>
+          <span class="r">82%</span>
+        </div>
+
+        <div class="canvas-wrap">
+          <div class="canvas">
+            <svg class="grid" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+              <path d="M50 0 V100 M0 50 H100" stroke="var(--gridCenter)" stroke-width=".7" stroke-dasharray="2.4 2.4"/>
+              <path d="M0 0 L100 100 M100 0 L0 100" stroke="var(--gridLine)" stroke-width=".6" stroke-dasharray="2.4 2.4"/>
+              <rect x="2.5" y="2.5" width="95" height="95" fill="none" stroke="var(--gridLine)" stroke-width=".6"/>
+            </svg>
+            <div class="ghost">永</div>
+            <div class="center-dot"></div>
+            <svg class="strokes" viewBox="0 0 100 100" aria-hidden="true">
+              <!-- current stroke drawn by the learner -->
+              <path class="stroke-ink" d="M50 47 c8.4 8 15.4 18.4 21.4 29.6"/>
+              <!-- hint for the next stroke -->
+              <path class="stroke-hint" d="M41.5 47.5 c1.6 6.4 -1.2 12 -6.4 15.4"/>
+            </svg>
+          </div>
+        </div>
+
+        <div class="canvas-foot">
+          <span class="stroke-count">Stroke 4 of 8</span>
+          <div class="dots" aria-label="Stroke progress">
+            <i class="done"></i><i class="done"></i><i class="done"></i><i class="on"></i><i></i><i></i><i></i><i></i>
+          </div>
+        </div>
+
+        <div class="verdict">
+          <svg><use href="#i-info"/></svg>
+          <span>Start at the top-left dot.</span>
+          <span class="hintlink">Show me</span>
+        </div>
+
+        <div class="card" style="margin-top:12px;padding:12px 14px">
+          <div style="display:flex;justify-content:space-between;align-items:baseline">
+            <span style="font-size:12px;font-weight:600">This character</span>
+            <span style="font-size:11px;color:var(--muted)">best 88%</span>
+          </div>
+          <div style="display:flex;gap:4px;margin-top:9px">
+            <span style="flex:1;height:5px;border-radius:9px;background:var(--success)"></span>
+            <span style="flex:1;height:5px;border-radius:9px;background:var(--success)"></span>
+            <span style="flex:1;height:5px;border-radius:9px;background:var(--success);opacity:.55"></span>
+            <span style="flex:1;height:5px;border-radius:9px;background:var(--sunken)"></span>
+            <span style="flex:1;height:5px;border-radius:9px;background:var(--sunken)"></span>
+            <span style="flex:1;height:5px;border-radius:9px;background:var(--sunken)"></span>
+            <span style="flex:1;height:5px;border-radius:9px;background:var(--sunken)"></span>
+            <span style="flex:1;height:5px;border-radius:9px;background:var(--sunken)"></span>
+          </div>
+        </div>
+      </div>
+
+      <div class="toolbar">
+        <button class="tool" aria-label="Undo stroke"><svg><use href="#i-undo"/></svg>Undo</button>
+        <button class="tool" aria-label="Clear canvas"><svg><use href="#i-eraser"/></svg>Clear</button>
+        <button class="tool active" aria-label="Show hint"><svg><use href="#i-bulb"/></svg>Hint</button>
+        <button class="tool" aria-label="Toggle grid"><svg><use href="#i-grid"/></svg>Grid</button>
+        <button class="tool" aria-label="Text size"><svg><use href="#i-textsize"/></svg>Size</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ SENTENCE ============ -->
+  <div class="frame-col">
+    <div class="frame-label"><b>03 · Sentence</b><span>characters in context</span></div>
+    <div class="phone">
+      <div class="statusbar"><span>9:41</span><span class="right">
+        <svg><use href="#i-signal"/></svg><svg><use href="#i-wifi"/></svg><svg><use href="#i-battery"/></svg>
+      </span></div>
+      <div class="appbar">
+        <button class="nav-icon" aria-label="Back"><svg><use href="#i-back"/></svg></button>
+        <h2>Sentence 2 <span class="sub">HSK 1</span></h2>
+        <span class="spacer"></span>
+        <button class="nav-icon" aria-label="Show translation"><svg><use href="#i-eyeoff"/></svg></button>
+      </div>
+
+      <div class="screen" style="padding-top:6px;display:flex;flex-direction:column">
+        <div class="context">
+          <span class="l"><b>Character 4 of 6</b> · 我昨天去了公园。</span>
+          <span class="r">4/6</span>
+        </div>
+
+        <div class="canvas-wrap">
+          <div class="canvas sentence-canvas">
+            <svg class="grid" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+              <path d="M50 0 V100 M0 50 H100" stroke="var(--gridCenter)" stroke-width=".7" stroke-dasharray="2.4 2.4"/>
+              <rect x="2.5" y="2.5" width="95" height="95" fill="none" stroke="var(--gridLine)" stroke-width=".6"/>
+            </svg>
+            <div class="ghost faint" style="font-size:150px">公</div>
+            <div class="center-dot"></div>
+            <svg class="strokes" viewBox="0 0 100 100" aria-hidden="true">
+              
+              <path class="stroke-ink" d="M43 46 c4.6 2.6 9 6.6 12.4 11.4"/>
+              <path class="stroke-hint" d="M50 34 c1.4 2.4 .8 5 -1.2 6.8"/>
+            </svg>
+          </div>
+        </div>
+
+        <div class="chips">
+          <span class="chip done">我</span>
+          <span class="chip done">昨</span>
+          <span class="chip done">天</span>
+          <span class="chip done">去</span>
+          <span class="chip done">了</span>
+          <span class="chip current">公</span>
+          <span class="chip">园</span>
+          <span class="chip punct">。</span>
+        </div>
+        <div class="reading-row">
+          <span>wǒ</span><span>zuó</span><span>tiān</span><span>qù</span><span>le</span><span style="color:var(--accent);font-weight:600">gōng</span><span>yuán</span><span class="punct"></span>
+        </div>
+
+        <div class="translation">
+          <svg><use href="#i-eye"/></svg>
+          <span>Tap to reveal the translation</span>
+        </div>
+
+        <div class="verdict ok" style="margin-top:14px">
+          <svg><use href="#i-check"/></svg>
+          <span>Stroke 2 accepted · shape 94</span>
+          <span class="hintlink">Replay</span>
+        </div>
+
+        <div style="margin-top:auto;padding-top:16px;display:flex;gap:10px">
+          <button class="btn ghost" style="flex:1">Replay <svg><use href="#i-replay"/></svg></button>
+          <button class="btn" style="flex:1.4">Next character <svg><use href="#i-arrow"/></svg></button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ STORY ============ -->
+  <div class="frame-col">
+    <div class="frame-label"><b>04 · Story</b><span>furigana + reading aid</span></div>
+    <div class="phone">
+      <div class="statusbar"><span>9:41</span><span class="right">
+        <svg><use href="#i-signal"/></svg><svg><use href="#i-wifi"/></svg><svg><use href="#i-battery"/></svg>
+      </span></div>
+      <div class="appbar">
+        <button class="nav-icon" aria-label="Back"><svg><use href="#i-back"/></svg></button>
+        <h2>Reader</h2>
+        <span class="spacer"></span>
+        <button class="nav-icon" aria-label="Writing mode"><svg><use href="#i-pen"/></svg></button>
+        <button class="nav-icon" aria-label="Reading settings"><svg><use href="#i-textsize"/></svg></button>
+      </div>
+
+      <div class="screen">
+        <div class="story-head">
+          <span class="level-chip">JLPT N4 · STORY 3</span>
+          <div class="story-title">小雨の一日</div>
+          <div class="meta-line">6 min · 142 字 · 8 new words</div>
+        </div>
+
+        <article class="story-body" lang="ja">
+          <p>
+            <ruby>小<rt>こ</rt></ruby><ruby>雨<rt>さめ</rt></ruby>は<ruby>朝<rt>あさ</rt></ruby>、とても<ruby>早<rt>はや</rt></ruby>く<ruby>目<rt>め</rt></ruby>を<ruby>覚<rt>さ</rt></ruby>めました。<ruby>窓<rt>まど</rt></ruby>の<ruby>外<rt>そと</rt></ruby>はまだ<ruby>暗<rt>くら</rt></ruby>く、<ruby>街灯<rt>がいとう</rt></ruby>の<ruby>光<rt>ひかり</rt></ruby>だけが<ruby>見<rt>み</rt></ruby>えました。
+          </p>
+          <p>
+            <ruby>彼女<rt>かのじょ</rt></ruby>はお<ruby>茶<rt>ちゃ</rt></ruby>を<ruby>入<rt>い</rt></ruby>れて、<ruby>机<rt>つくえ</rt></ruby>に<ruby>向<rt>む</rt></ruby>かって<ruby>字<rt>じ</rt></ruby>を<ruby>書<rt>か</rt></ruby>きました。<span class="hl"><ruby>今日<rt>きょう</rt></ruby></span>は<ruby>静<rt>しず</rt></ruby>かな<ruby>一日<rt>いちにち</rt></ruby>になりそうです。
+          </p>
+        </article>
+
+        <div class="reveal">
+          <svg><use href="#i-eyeoff"/></svg>
+          <span>Translation hidden. Tap to reveal.</span>
+        </div>
+
+        <div class="progress-note">
+          <svg style="width:14px;height:14px"><use href="#i-book"/></svg>
+          <span>Paragraph 1 of 5 · saved automatically</span>
+        </div>
+
+        <div style="margin-top:14px;display:flex;gap:10px">
+          <button class="btn ghost" style="flex:1;padding:0 12px">Read aloud</button>
+          <button class="btn" style="flex:1.25;padding:0 14px">Practice story <svg><use href="#i-pen"/></svg></button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ PROGRESS ============ -->
+  <div class="frame-col">
+    <div class="frame-label"><b>05 · Progress</b><span>quiet evidence</span></div>
+    <div class="phone">
+      <div class="statusbar"><span>9:41</span><span class="right">
+        <svg><use href="#i-signal"/></svg><svg><use href="#i-wifi"/></svg><svg><use href="#i-battery"/></svg>
+      </span></div>
+      <div class="appbar">
+        <h2>Progress</h2>
+        <span class="spacer"></span>
+        <span class="lang-chip">中文</span>
+        <button class="nav-icon" aria-label="Settings"><svg><use href="#i-settings"/></svg></button>
+      </div>
+
+      <div class="screen" style="padding-top:2px">
+        <div class="card goal-row" style="padding:16px">
+          <div class="ring" style="--p:67;width:84px;height:84px;flex-basis:84px"><b>8/12</b></div>
+          <div class="goal-copy">
+            <div class="k" style="font-size:14px">Today · 8 of 12</div>
+            <div class="v">12-day streak · best 21</div>
+            <div style="display:flex;gap:6px;margin-top:10px">
+              <span style="font-size:11px;color:var(--muted)">Goal</span>
+              <span style="font-size:11px;font-weight:600;margin-left:auto">12 characters</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="card chart-card" style="margin-top:10px">
+          <div class="chart-head"><span class="h2">Accuracy trend</span><span>Last 30 days</span></div>
+          <svg viewBox="0 0 300 96" style="width:100%;height:80px" aria-label="Accuracy rose from 64 to 84 percent over 30 days">
+            <defs>
+              <linearGradient id="fill" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="var(--accent)" stop-opacity=".22"/>
+                <stop offset="100%" stop-color="var(--accent)" stop-opacity="0"/>
+              </linearGradient>
+            </defs>
+            <g stroke="var(--border)" stroke-width=".6" stroke-dasharray="3 4">
+              <path d="M0 24H300"/><path d="M0 52H300"/><path d="M0 80H300"/>
+            </g>
+            <path d="M0 74 L30 70 L60 66 L90 68 L120 56 L150 58 L180 46 L210 44 L240 36 L270 30 L300 22 L300 96 L0 96 Z" fill="url(#fill)"/>
+            <path d="M0 74 L30 70 L60 66 L90 68 L120 56 L150 58 L180 46 L210 44 L240 36 L270 30 L300 22"
+                  fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+            <circle cx="300" cy="22" r="3.2" fill="var(--accent)" stroke="var(--paper)" stroke-width="2"/>
+          </svg>
+          <div class="legend"><span><i style="background:var(--accent)"></i>Accuracy</span><span><i style="background:var(--border)"></i>30-day median 71%</span></div>
+        </div>
+
+        <div class="card chart-card" style="margin-top:10px">
+          <div class="chart-head"><span class="h2">Practice days</span><span>12 weeks</span></div>
+          <div class="heat" id="heat" aria-label="Practice heatmap, 12 weeks"></div>
+          <div class="legend" style="justify-content:flex-end"><span>less</span>
+            <span><i style="background:var(--sunken)"></i><i style="background:var(--accentSoft);margin-left:3px"></i><i style="background:color-mix(in srgb, var(--accent) 38%, var(--paper));margin-left:3px"></i><i style="background:var(--accent);margin-left:3px"></i></span>
+            <span>more</span>
+          </div>
+        </div>
+
+        <div class="section-head"><span class="h2" style="font-size:15px">Weakest strokes</span><a href="#">Practice</a></div>
+        <div class="card" style="padding:6px 16px">
+          <div class="weak-row"><span class="g">永</span><div class="n"><b>Right-falling stroke</b><span>direction · 14 attempts</span></div><span class="v">61%</span></div>
+          <div class="weak-row"><span class="g">我</span><div class="n"><b>Hook</b><span>end point · 11 attempts</span></div><span class="v">64%</span></div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+</main>
+
+<p class="footnote">
+  Mockup only — no production assets. Tokens and component rules live in <code>docs/05-design-system.md</code>; screen scope and acceptance criteria live in <code>docs/01-feature-spec.md</code> and <code>docs/02-phase-plan.md</code>.
+  No emoji, one icon family, 48 dp targets, 4.5:1 text contrast, and reduced-motion support are design constraints, not suggestions.
+</p>
+
+<script>
+  (function () {
+    var root = document.documentElement;
+    var btn = document.getElementById('themeBtn');
+    var icon = document.getElementById('themeIcon');
+    function apply(theme) {
+      root.setAttribute('data-theme', theme);
+      var dark = theme === 'dark';
+      icon.innerHTML = '<use href="' + (dark ? '#i-sun' : '#i-moon') + '"/>';
+      btn.setAttribute('aria-label', dark ? 'Switch to light theme' : 'Switch to dark theme');
+      btn.setAttribute('aria-pressed', String(dark));
+    }
+    var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+    apply(root.getAttribute('data-theme') || (prefersDark ? 'dark' : 'light'));
+    btn.addEventListener('click', function () {
+      apply(root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark');
+    });
+
+    // Deterministic practice heatmap: 12 weeks x 7 days.
+    var heat = document.getElementById('heat');
+    var levels = [0,0,1,0,2,3,0,1,2,4,3,0,2,1,0,3,4,2,1,0,2,3,4,1,0,2,1,3,4,2,0,1,3,2,4,3,1,0,2,4,3,1,2,0,1,3,4,2,1,3,0,2,4,3,1,2,0,1,3,4,2,1,3,0,2,4,3,1,2,4,3,2,1,0,2,3,4,2,1,3,4,2,0,1];
+    var out = '';
+    for (var i = 0; i < 84; i++) {
+      var lv = levels[i % levels.length];
+      out += '<i class="' + (lv ? 'l' + lv : '') + '"></i>';
+    }
+    heat.innerHTML = out;
+  })();
+</script>
+</body>
+</html>

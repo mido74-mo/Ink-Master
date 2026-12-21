@@ -1,0 +1,269 @@
+# Expectations & Quality Gates
+
+**Note on method:** there is no `immpecaple-main` skill in this workspace (checked `~/.claude/skills`, the project folder, and the skill index). The closest available discipline is Superpowers' `verification-before-completion` plus the PRD's own Definition of Done. This document applies both: every expectation has evidence, and no phase is called done on opinion.
+
+**Rule:** a gate is green only when its command or artifact is shown. "Looks fine" is not evidence.
+
+---
+
+## 1. What "impeccable" means here
+
+1. **It grades like a teacher, not a rubber stamp.** Wrong order and wrong direction are caught; right strokes are not punished for being human.
+2. **Every rejection explains itself.** A red flash without a reason is a bug.
+3. **It teaches recall, not tracing.** The ghost fades; the learner eventually writes from nothing.
+4. **It remembers.** Progress survives restarts, upgrades, reinstalls (via export), and language switches.
+5. **It never phones home.** No internet permission, proven by test.
+6. **It respects every hand.** Left-handed, stylus, tremor, large text, TalkBack, reduced motion.
+7. **It is fast enough to feel like ink.** 60 fps canvas, no scoring hitch, no cold-start wait.
+8. **It is honest about content.** Licenses listed, sources cited, stories reviewed by a human.
+9. **It is calm.** No streak guilt, no red alarms, no gamified noise.
+10. **It can be rebuilt.** One command produces the database; one command runs the tests.
+
+---
+
+## 2. Gate definitions
+
+### G0 — Plan and decisions (before code)
+
+| Evidence | Command / artifact |
+|---|---|
+| D1–D10 answered | `docs/DECISIONS.md`, no open items |
+| Phase plan approved | `docs/02-phase-plan.md` approval block checked |
+| Environment proven | `./gradlew --version` on JDK 21 (portable Temurin 21 at `android-tools-portable/jdk-21.0.6+7`); hello-world installs |
+| Scope frozen | `docs/01-feature-spec.md` MVP cut line agreed |
+
+**Status now: YELLOW** — docs exist; decisions are recommendations awaiting sign-off. Portable SDK 34 and JDK 21 are present (`android-tools-portable/`), so only the project repo and a device remain.
+
+---
+
+### G1 — Build and architecture integrity
+
+| Check | Pass condition | How |
+|---|---|---|
+| Clean build | `assembleDebug` from clean checkout | CI log |
+| Domain purity | no `android.*` imports in `:domain` | `ArchitectureTest` |
+| No network | `INTERNET` absent from merged manifest | `ManifestTest` + `processDebugMainManifest` |
+| No hard-coded colors | zero color literals outside `ui/theme` | grep/lint script |
+| Reproducible DB | `make db` succeeds with pinned inputs | CI log + checksums |
+
+**Status now: RED** — no build exists.
+
+---
+
+### G2 — Content integrity
+
+| Check | Pass condition |
+|---|---|
+| Character count | ≥ 1,000 Mandarin; full target sets for ja/ko |
+| Level coverage | every level has characters + words + sentences; advanced levels have ≥ 3 stories |
+| Stroke data | 100% of shipped target characters have ≥ 1 parseable stroke; 0 zero-stroke rows |
+| Referential integrity | 0 orphans in `WordCharacter`, sentence/story level FKs |
+| Coverage | ≥ 80% token coverage vs pinned corpus, both reported |
+| Size | DB and APK within budgets (60 MB / 140 MB) |
+| Licenses | every source has URL, license, attribution text, decision |
+| Story QA | vocabulary-level check passes 100%; human spot-check sample per level signed |
+| Reading aids | pinyin/furigana/romanization present for 100% of sentences and stories |
+
+**Status now: RED** — pipeline not built; licenses unverified; Hangul paths unauthored.
+
+---
+
+### G3 — Scoring quality
+
+| Check | Pass condition |
+|---|---|
+| Golden corpus | ≥ 20 characters × 5 variants |
+| Accuracy | ≥ 95% correct classification |
+| False accepts | ≤ 5% (bad stroke scored correct) |
+| False rejects | ≤ 10% (good stroke scored wrong) |
+| Determinism | identical inputs → identical scores across 100 runs |
+| Latency | ≤ 5 ms per stroke, off the main thread |
+| Explainability | 100% of rejections carry a reason + hint |
+| Calibration | offset device corrected; scores match calibrated baseline |
+| Order | wrong-order stroke never advances the index |
+| Character score | equals weighted mean; matches manual calculation on 20 cases |
+
+**Status now: RED** — engine not implemented; no fixtures.
+
+**This gate is the product.** If it is yellow, ship nothing.
+
+---
+
+### G4 — UX and accessibility
+
+| Check | Pass condition |
+|---|---|
+| Contrast | ≥ 4.5:1 for all text pairs, both themes (automated) |
+| Touch targets | ≥ 48dp, ≥ 8dp gaps |
+| Text scale | all screens usable at 200%, no clipping/overlap |
+| TalkBack | every control labeled; assist mode completes a character |
+| Reduce motion | hints/transitions disabled; no information lost |
+| Color independence | correct/wrong also conveyed by icon/haptic/text |
+| Focus order | logical, visible ring on every control (keyboard/switch) |
+| Canvas | works with stylus and finger; left-hand layout available |
+| Empty/loading/error | every screen has all three; no dead ends |
+| Navigation | back never loses work silently; mid-session switch is explicit |
+
+**Status now: RED** — no UI; design tokens specified in `05-design-system.md`.
+
+---
+
+### G5 — Performance
+
+| Metric | Budget | Method |
+|---|---|---|
+| Cold start to Home | ≤ 1.5 s | Macrobenchmark, mid device |
+| Canvas frame time | ≤ 16.6 ms (60 fps) | Frame timing while drawing |
+| Character load | ≤ 100 ms | Trace/benchmark |
+| Stroke score | ≤ 5 ms | JMH or measured loop |
+| List scroll | no jank > 1% frames | Macrobenchmark |
+| DB open | ≤ 300 ms | Trace |
+| APK | ≤ 60 MB one language / ≤ 140 MB all | Build output |
+| Memory | no growth after 30-min session | Profiler |
+
+**Status now: RED** — not measurable yet.
+
+---
+
+### G6 — Offline and privacy
+
+| Check | Pass condition |
+|---|---|
+| Airplane mode | full flow: level → practice → score → review → export |
+| Manifest | no `INTERNET`, no analytics SDK, no ad SDK |
+| Network calls | zero (grep + proxy capture) |
+| Permissions | only what is needed; storage via SAF, no broad storage permission |
+| Data leaving device | none |
+
+**Status now: RED** — no app.
+
+---
+
+### G7 — Data safety
+
+| Check | Pass condition |
+|---|---|
+| Restart | progress identical after force-stop |
+| Process death | returns to same character/index or safely to level |
+| Upgrade | content DB replace preserves progress by stable IDs |
+| Export/import | round-trip semantic equality; bad schema rejected with message |
+| Reset | current language only; two-step confirm |
+| Snapshot | auto snapshot before migration; restore works |
+| Corruption | invalid progress DB → recover to empty without crash, offer snapshot |
+
+**Status now: RED** — schema not implemented; export is specified only.
+
+---
+
+### G8 — Trilingual parity
+
+| Check | zh | ja | ko |
+|---|---|---|---|
+| Level 0 / script basics | n/a | kana 46+46 | jamo 40 |
+| Levels complete | HSK | JLPT | TOPIK |
+| Stroke data distinct | ✓ | ✓ (KanjiVG) | authored |
+| Reading aid | pinyin | furigana + romaji | RR |
+| Stories per advanced level | ✓ | ✓ | ✓ |
+| Font bundled + subset | Noto SC | Noto JP | Noto KR |
+| Accent + isolation | ✓ | ✓ | ✓ |
+| Same gates G1–G7 | ✓ | ✓ | ✓ |
+
+**Status now: RED** — only Mandarin is specified in depth.
+
+---
+
+### G9 — Release readiness
+
+- [ ] All G0–G8 green, with artifacts attached.
+- [ ] Clean install on a physical API 26 device and a modern device.
+- [ ] 30-minute randomized session: no crash, no ANR, no lost progress.
+- [ ] Content spot-check signed per level per language.
+- [ ] `ATTRIBUTIONS.md` complete and shown in-app.
+- [ ] Version code/name strategy documented; signing key backed up.
+- [ ] Known limitations written down (not hidden).
+
+---
+
+## 3. Current audit against the PRD Definition of Done
+
+| PRD DoD clause | Evidence required | Current status |
+|---|---|---|
+| All target characters render and score correctly | G2 + G3 reports | **Not met** — no code, no data |
+| Works in airplane mode with no internet permission | G6 | **Not met** |
+| Progress survives close/reopen | G7 | **Not met** |
+| Each level has characters, words, sentences | G2 | **Not met** |
+| Advanced levels have stories | G2 | **Not met** |
+| Stories pass human spot-check | signed QA sheet | **Not met** |
+| Same checks for Japanese and Korean | G8 | **Not met** |
+
+Only the planning layer is complete. That is expected at this stage, and it is the honest answer. Claiming otherwise would fail the first principle of this document.
+
+---
+
+## 4. Test strategy
+
+```text
+        manual device / content review
+      ───────────────────────────────
+       instrumented: Room, manifest, Compose, SAF
+     ───────────────────────────────────────────
+      golden fixtures: scoring corpus, ghost images
+    ──────────────────────────────────────────────
+     JVM unit: resampler, DTW, classifier, mastery, SRS, ids
+   ────────────────────────────────────────────────
+    pipeline pytest: normalize, integrity, coverage, licenses
+```
+
+Rules:
+- Every scoring change updates the fixture report in the PR/commit message.
+- Every schema change ships a migration test.
+- Every bug fix adds a regression test that fails before the fix.
+- No snapshot tests of prose; only behavior and pixels that matter.
+- Tests never touch a real device's progress DB; use temp files.
+
+---
+
+## 5. Content QA protocol
+
+1. **Automated:** vocabulary-level guard, stroke parse, FK integrity, reading-aid presence, duplicate detection.
+2. **Sampled human review:** 10 characters + 5 sentences + 1 story per level; native/advanced speaker marks pinyin, meaning, translation, naturalness.
+3. **Record:** reviewer initials, date, level, sample IDs, issues found, resolution.
+4. **Block release** on any meaning/translation error in the sample; on pinyin tone errors above 1%.
+5. **Story guard:** reject any story using a character outside the cumulative level set.
+
+---
+
+## 6. Accessibility audit script (manual, per release)
+
+1. Enable TalkBack; traverse Home → Level → Practice → Score → Settings. No unlabeled control; canvas announces "drawing area, double-tap for assist mode".
+2. Set font scale 200%; check every screen for clipping, especially toolbars and score sheets.
+3. Enable "Remove animations"; confirm hints appear instantly and no transition depends on motion.
+4. Enable high contrast / bold text; confirm ghost vs ink vs grid remain distinct.
+5. Use left-hand mode; confirm primary actions are reachable.
+6. Use a stylus; confirm palm rejection does not eat intentional strokes.
+7. Simulate tremor (assist mode + forgiving): confirm a character can be completed without auto-passing wrong strokes.
+
+---
+
+## 7. Release checklist (copy into the release PR)
+
+```markdown
+- [ ] G0 decisions signed
+- [ ] G1 build + domain purity + no-network test green
+- [ ] G2 integrity/coverage/license report attached
+- [ ] G3 scoring matrix attached (accuracy/FA/FR)
+- [ ] G4 contrast + TalkBack + 200% + reduce-motion evidence
+- [ ] G5 perf numbers vs budgets
+- [ ] G6 airplane-mode recording
+- [ ] G7 export/import + upgrade rehearsal
+- [ ] G8 trilingual matrix
+- [ ] G9 clean-device install + 30-min session
+- [ ] ATTRIBUTIONS.md in app
+- [ ] Known limitations documented
+```
+
+---
+
+## 8. Definition of "impeccable" for this project
+
+Not "no bugs". It is: **the evidence exists for every claim, the failures are explained to the user, and the data can be rebuilt and backed up.** If a future change cannot produce evidence, it is not done.
