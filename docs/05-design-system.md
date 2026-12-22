@@ -306,15 +306,13 @@ States required for every interactive component: default, pressed, focused, disa
 
 ---
 
-## 11. Compose mapping
+## 11. Compose mapping (as built)
 
-```kotlin
-// Color.kt exposes InkLight / InkDark ColorScheme; no literals elsewhere.
-// Type.kt builds Typography from the active language font; LocalAppFont provides the family.
-// Dimens.kt: object Spacing { val xs=2.dp; ... }; object Radius { ... }
-// Motion.kt: object Motion { const val press=120; ... }
-// Theme.kt: InkTheme(darkTheme, language, content) sets colorScheme, typography, shapes.
-```
+The theme lives in `app/src/main/kotlin/app/inkmaster/ui/theme/`:
+
+- **`Palette.kt`** — the only file allowed to contain raw hex (`Color(0x…)`); light "Paper" and dark "Night desk" palettes, language accents, and the `LIGHT_SUCCESS` token. Enforced by `ArchitectureTest`.
+- **`Theme.kt`** — `InkTheme(settings, systemAnimatorDisabled)` reads `LocalAppSettings`, exposes `LocalInkColors` / `LocalReduceMotion` / `LocalInkType`, applies the text-scale multiplier, and maps design aliases (`h1`, `h2`, `title`, `body`, `bodyStrong`, `label`, `caption`, `reading`) onto Material slots.
+- **`ui/components/Controls.kt`** — shared components (`InkCard`, `InkTopBar`, `PrimaryButton`, `SecondaryButton`, `SegmentedOptions`, `SwitchRow`, `ConfirmDialog`, `NoticeCard`, `ProgressRing`, `ProgressBar`, `LanguageChip`, …), all at 48dp-min targets.
 
 - Use `Surface`/`MaterialTheme.colorScheme`, never raw hex in composables.
 - `Modifier.semantics { contentDescription = ... }` on canvas and icon buttons.

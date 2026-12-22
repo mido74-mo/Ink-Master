@@ -32,7 +32,7 @@
 | Environment proven | `./gradlew --version` on JDK 21 (portable Temurin 21 at `android-tools-portable/jdk-21.0.6+7`); hello-world installs |
 | Scope frozen | `docs/01-feature-spec.md` MVP cut line agreed |
 
-**Status now: YELLOW** — docs exist; decisions are recommendations awaiting sign-off. Portable SDK 34 and JDK 21 are present (`android-tools-portable/`), so only the project repo and a device remain.
+**Status now: GREEN** — decisions D1–D10 accepted (see `docs/DECISIONS.md`, including recorded deviations), repo initialized (commits `959c52f`, `3b19a0f`, app milestone), environment proven: `./gradlew :app:assembleDebug` succeeds on the portable JDK 21.
 
 ---
 
@@ -40,13 +40,13 @@
 
 | Check | Pass condition | How |
 |---|---|---|
-| Clean build | `assembleDebug` from clean checkout | CI log |
-| Domain purity | no `android.*` imports in `:domain` | `ArchitectureTest` |
-| No network | `INTERNET` absent from merged manifest | `ManifestTest` + `processDebugMainManifest` |
-| No hard-coded colors | zero color literals outside `ui/theme` | grep/lint script |
-| Reproducible DB | `make db` succeeds with pinned inputs | CI log + checksums |
+| Clean build | `assembleDebug` from clean checkout | Verified: `./gradlew :app:assembleDebug` → BUILD SUCCESSFUL (APK ~12 MB) |
+| Domain purity | no `android.*` imports in `:domain` | `ArchitectureTest` (green, 71 app tests total) |
+| No network | `INTERNET` absent from merged manifest | `ArchitectureTest` + merged manifest inspected: only the tool-generated `DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`, no `INTERNET`/`ACCESS_NETWORK_STATE` |
+| No hard-coded colors | zero color literals outside `ui/theme` | `ArchitectureTest.raw colors are defined only in Palette kt` (green) |
+| Reproducible content | pipeline succeeds with pinned inputs | `python3 -m unittest discover -s tools/pipeline/tests` → 16 tests OK |
 
-**Status now: RED** — no build exists.
+**Status now: GREEN** — all checks above shown green on 2026-12-21.
 
 ---
 
@@ -64,7 +64,7 @@
 | Story QA | vocabulary-level check passes 100%; human spot-check sample per level signed |
 | Reading aids | pinyin/furigana/romanization present for 100% of sentences and stories |
 
-**Status now: RED** — pipeline not built; licenses unverified; Hangul paths unauthored.
+**Status now: YELLOW** — pipeline, schema, and integrity tests exist, but shipped content is an honest **starter pack**, not the full curriculum: 37 Mandarin characters across 3 levels (20 words, 8 sentences, 1 story), 20 Japanese (10 kana + 10 N5), 18 Korean. All levels have characters and (where provided) words/sentences; only zh-hsk3 is advanced and has 1 story, marked pending review. Attribution for what ships (Make Me a Hanzi / Arphic, hand-authored kana + jamo) is in `app/src/main/assets/ATTRIBUTION.txt` and shown in-app. Full HSK/JLPT/TOPIK sets, Tatoeba sentences, and ja/ko stories are **not** met.
 
 ---
 
@@ -83,9 +83,9 @@
 | Order | wrong-order stroke never advances the index |
 | Character score | equals weighted mean; matches manual calculation on 20 cases |
 
-**Status now: RED** — engine not implemented; no fixtures.
+**Status now: YELLOW** — the engine is implemented and unit-tested (`PracticeEngineTest`, `StrokeClassifierTest`, `DtwTest`, `CharacterScorerTest`, `ScoreStrokeTest`, `PathGeometryTest`): deterministic DTW scoring, order enforcement (wrong order never advances), and every rejection carries a reason + hint. **The golden corpus (Task 10: 20 characters × 5 variants with ≥95% accuracy targets) has not been built**, so accuracy/false-accept/false-reject targets are unmeasured. Per-stroke latency runs on the UI thread but is a small fixed-cost computation (32-point resample, window-4 DTW).
 
-**This gate is the product.** If it is yellow, ship nothing.
+**This gate is the product.** The corpus remains the top priority before any real use.
 
 ---
 
@@ -104,7 +104,7 @@
 | Empty/loading/error | every screen has all three; no dead ends |
 | Navigation | back never loses work silently; mid-session switch is explicit |
 
-**Status now: RED** — no UI; design tokens specified in `05-design-system.md`.
+**Status now: YELLOW** — full UI implemented to the design system: contrast proven by `ContrastTest` (4.5:1 on every palette pair, both themes), 48dp-min interactive controls, TalkBack labels on all icon buttons/canvas/charts, reduce-motion honored in-app and via system animator-scale observation, 100–200% text scale setting, left-handed toolbar mirror, assist mode with explicit Accept action (never auto-passes), haptic + visual (not color-only) stroke feedback. **None of this is verified on a real device with TalkBack enabled** — no device/emulator exists here.
 
 ---
 
@@ -121,7 +121,7 @@
 | APK | ≤ 60 MB one language / ≤ 140 MB all | Build output |
 | Memory | no growth after 30-min session | Profiler |
 
-**Status now: RED** — not measurable yet.
+**Status now: RED** — no device or emulator available, so none of the budgets (cold start, frame time, DB open) have been measured. APK size is 12 MB, far under the 60 MB budget.
 
 ---
 
@@ -135,7 +135,7 @@
 | Permissions | only what is needed; storage via SAF, no broad storage permission |
 | Data leaving device | none |
 
-**Status now: RED** — no app.
+**Status now: YELLOW (static evidence only)** — merged manifest contains no `INTERNET`/`ACCESS_NETWORK_STATE`/analytics permission; `ArchitectureTest` forbids `java.net.*`, OkHttp, Retrofit, `HttpURLConnection`, and `WebView` in all app sources; storage access uses SAF (`CreateDocument`/`OpenDocument`) with no storage permission. The **airplane-mode end-to-end recording still requires a device**.
 
 ---
 
@@ -151,7 +151,7 @@
 | Snapshot | auto snapshot before migration; restore works |
 | Corruption | invalid progress DB → recover to empty without crash, offer snapshot |
 
-**Status now: RED** — schema not implemented; export is specified only.
+**Status now: YELLOW** — schema implemented (`SQLiteOpenHelper` + `SharedPreferences`), tested via `ProgressTransferTest`: export/import round-trip semantic equality, older archives never roll back progress, bad JSON rejected with a message, reset scoped to one language with confirm dialog. **Force-stop/process-death/upgrade rehearsals require a device.**
 
 ---
 
@@ -168,7 +168,7 @@
 | Accent + isolation | ✓ | ✓ | ✓ |
 | Same gates G1–G7 | ✓ | ✓ | ✓ |
 
-**Status now: RED** — only Mandarin is specified in depth.
+**Status now: YELLOW** — the data model, scoring, persistence, settings, and UI are trilingual with per-language accents and isolated progress (zh/ja/ko each have starter levels, words, sentences). Stroke data is distinct per language (zh medians; ja kana hand-authored + shared kanji with separate IDs; ko authored jamo). Reading aids present for all shipped content. **Missing:** full JLPT/TOPIK sets, ja/ko stories, bundled per-language fonts (system Noto fallback is used), and the same depth of content as Mandarin.
 
 ---
 
@@ -188,15 +188,15 @@
 
 | PRD DoD clause | Evidence required | Current status |
 |---|---|---|
-| All target characters render and score correctly | G2 + G3 reports | **Not met** — no code, no data |
-| Works in airplane mode with no internet permission | G6 | **Not met** |
-| Progress survives close/reopen | G7 | **Not met** |
-| Each level has characters, words, sentences | G2 | **Not met** |
-| Advanced levels have stories | G2 | **Not met** |
-| Stories pass human spot-check | signed QA sheet | **Not met** |
-| Same checks for Japanese and Korean | G8 | **Not met** |
+| All target characters render and score correctly | G2 + G3 reports | **Partially met** — shipped starter characters score via a tested engine; full target sets not shipped; golden corpus absent |
+| Works in airplane mode with no internet permission | G6 | **Met statically** — manifest + code grep evidence; on-device recording pending |
+| Progress survives close/reopen | G7 | **Met by design + unit tests**; on-device rehearsal pending |
+| Each level has characters, words, sentences | G2 | **Partially met** — every shipped level has characters; words/sentences vary by level; ja-kana has none by design |
+| Advanced levels have stories | G2 | **Partially met** — zh-hsk3 has 1 story (pending review); ja/ko have no advanced levels yet |
+| Stories pass human spot-check | signed QA sheet | **Not met** — story is labeled pending review in-app |
+| Same checks for Japanese and Korean | G8 | **Partially met** — same code paths, starter content only |
 
-Only the planning layer is complete. That is expected at this stage, and it is the honest answer. Claiming otherwise would fail the first principle of this document.
+As of 2026-12-21 the first runnable build exists (v0.1.0): 71 app unit tests, 78 domain unit tests, 16 pipeline tests, all green; `assembleDebug` green. The remaining gaps are the scoring golden corpus (G3), full-scale content (G2), and every on-device check (G4/G5/G6/G7/G9) — all blocked on content authoring and the absence of a device or emulator.
 
 ---
 

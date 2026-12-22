@@ -1,6 +1,6 @@
 # Ink Master — Project Package
 
-An offline Android app for learning to handwrite Mandarin, Japanese, and Korean. This folder currently contains the **complete planning, design, and quality package**; no app code exists yet. The authoritative product spec is [`Chinese Handwriting App - PRD.md`](Chinese%20Handwriting%20App%20-%20PRD.md).
+An offline Android app for learning to handwrite Mandarin, Japanese, and Korean. The authoritative product spec is [`Chinese Handwriting App - PRD.md`](Chinese%20Handwriting%20App%20-%20PRD.md). **A first runnable build (v0.1.0) now exists** — see "Implementation status" below.
 
 ---
 
@@ -12,11 +12,33 @@ An offline Android app for learning to handwrite Mandarin, Japanese, and Korean.
 | Feature research | Done | `docs/01-feature-spec.md` — 55 features + 10 cross-cutting, 13 competitors |
 | Project management | Done | `docs/02-phase-plan.md` — P0–P16, milestones M0–M5 |
 | Task-level plan | Done for core | `docs/superpowers/plans/2026-12-20-handwriting-core.md` — Tasks 0–19 |
-| Quality / expectations audit | Done; gates red as expected | `docs/04-quality-gates.md` — G0–G9 |
-| Design system | Done | `docs/05-design-system.md` |
+| Quality / expectations audit | Live | `docs/04-quality-gates.md` — G0–G9 with current evidence |
+| Design system | Done + implemented | `docs/05-design-system.md`, `app/src/main/kotlin/app/inkmaster/ui/theme/` |
 | Visual mockups | Done | [`design/mockups.html`](design/mockups.html) + light/dark PNGs |
-| Decisions | **Awaiting sign-off** | `docs/DECISIONS.md` — D1–D10 |
-| Implementation | Not started | Blocked on sign-off; toolchain nearly ready |
+| Decisions | **Accepted 2026-12-21** | `docs/DECISIONS.md` — D1–D10 with as-built deviations |
+| Implementation | First build green | `./gradlew :app:assembleDebug` → APK; 71 app + 78 domain + 16 pipeline tests green |
+
+---
+
+## Implementation status (v0.1.0, 2026-12-21)
+
+What runs today, all offline, no network permission:
+
+- **Core loop**: drawing canvas with ghost character (full/faint/hidden), grid, hint replay, per-stroke DTW scoring (shape, direction, start, end, position, turn), order enforcement, explainable verdicts, haptic + visual feedback.
+- **Content**: starter packs — Mandarin (3 levels, 37 characters, 20 words, 8 sentences, 1 story pending review), Japanese (kana + N5 starter), Korean (Hangul basics + TOPIK 1 starter). Stroke data from Make Me a Hanzi (Arphic license) for Hanzi; kana/jamo hand-authored.
+- **Screens**: Onboarding (with touch calibration), Home, Level detail (characters/words/sentences/stories), Character practice, Sentence practice, Story reader + writer, Progress (goal, streak, accuracy chart, heatmap, weakest characters), Settings (language, tolerance, hints, reading aids, theme, text scale, reduce motion, left-handed, assist mode, calibration, export/import, reset), Attribution.
+- **Assist mode** (accessibility): larger tolerances, smoothed input, explicit Accept tool; assisted traces count as practice but never grant mastery.
+- **Data**: per-language SQLite progress + attempt history, SharedPreferences settings, JSON export/import that never rolls progress back.
+
+Known gaps, honestly stated: no scoring golden corpus yet (G3 yellow), starter content only (G2), no device/emulator so nothing is verified on real hardware (G4/G5 on-device items), ja/ko have no stories, fonts use the system Noto fallback rather than bundled subsets.
+
+Build & test (portable JDK 21 + Android SDK are already configured via `gradle.properties`/`local.properties`):
+
+```bash
+./gradlew :app:assembleDebug          # APK at app/build/outputs/apk/debug/
+./gradlew :app:testDebugUnitTest :domain:test
+python3 -m unittest discover -s tools/pipeline/tests
+```
 
 ---
 
