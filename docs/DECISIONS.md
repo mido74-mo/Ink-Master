@@ -28,12 +28,16 @@ These were not in D1–D10 but were chosen to honor the "no unnecessary dependen
 | Handwritten JSON codec in `:domain` | Keeps `:domain` pure Kotlin (no kotlinx-serialization, no Android), enforced by `ArchitectureTest`. |
 | Pinned dependency catalog | `gradle/libs.versions.toml` pins every version; no dependency is bumped without an AGP/compileSdk decision. |
 | Zh stroke data from `hanzi-writer-data@2.0.1` | Make Me a Hanzi / Arphic Public License; medians normalized (y-flip, clamp to 0..1) by the stdlib-only pipeline. |
+| Mandarin content expansion to old HSK 1–4 | Scope chosen on 2026-12-22: ship the full old HSK 2.0 levels 1–4 word lists (1,193 words / 1,071 unique Hanzi, meeting the PRD ≥1,000-character target) rather than stopping at the 37-character starter or jumping to all of HSK 1–6. Sources: `drkameleon/complete-hsk-vocabulary` pinned at `7ac65bf1a6387d35f1ade478906172a19311c7f9` (MIT; definitions derived from CC-CEDICT, CC BY-SA 4.0) for words and Unihan 16.0.0 (Unicode License v3) for single-character readings/glosses where no curated entry exists. Word glosses longer than 120 characters are truncated at a word boundary with `…`. |
+| Stable content IDs across the expansion | Existing 37 curated character IDs (e.g. `zh-hsk1-yi`, `zh-hsk2-huo`) and curated word/sentence/story IDs are preserved. New characters use `zh-hsk{level}-u{codepoint}` at the lowest HSK level whose word list uses them; new words use `zh-w-` plus hyphen-joined 4-digit hex codepoints (e.g. `zh-w-660e-767d`). Curated words that also appear in an HSK list resolve to that HSK level while keeping their ID/text (今天, 中国, 明天 → `zh-hsk1`); other curated words keep their original levels. `木` is curated but outside HSK 1–4, so it remains. Golden fixtures and existing saved progress therefore stay valid. |
+| Level naming and stories | Levels are renamed `HSK 1`–`HSK 4`; `zh-hsk3` and `zh-hsk4` are advanced and each carries one curated story (`小明上山`, `周末去公园`), both with null reviewer/date pending human review. Sentences and stories are curated samples, not a complete curriculum. HSK 5–6 and ja/ko expansion remain documented gaps. |
 
 ## Open items that are not decisions
 
 | Item | Blocks | State |
 |---|---|---|
-| Content licenses (Make Me a Hanzi, KanjiVG, HSK/JLPT/TOPIK lists, Tatoeba) | Full-scale content | Partially resolved: Make Me a Hanzi (Arphic) verified and attributed in `app/src/main/assets/ATTRIBUTION.txt`. Others not used yet. |
-| Story authorship per level | ja/ko stories, zh story review | Stories exist only as a zh preview with a pending-review note; ja/ko have none. |
+| Content licenses (Make Me a Hanzi, KanjiVG, HSK/JLPT/TOPIK lists, Tatoeba) | Full-scale content | Partially resolved: Make Me a Hanzi / hanzi-writer-data (Arphic), complete-hsk-vocabulary (MIT; CC-CEDICT definitions under CC BY-SA 4.0), and Unihan 16.0.0 (Unicode License v3) are verified, attributed in `app/src/main/assets/ATTRIBUTION.txt`, and their license texts ship (`ARPHICPL.TXT`, `CC-BY-SA-4.0.txt`, `UNICODE-LICENSE.txt`). JLPT/TOPIK/Tatoeba not used yet. |
+| Story authorship per level | ja/ko stories, zh story review | Two zh stories exist, each at an advanced level, both pending human review; ja/ko have none. |
+| HSK 5–6 and full ja/ko curricula | G2/G8 full coverage | Not shipped: old HSK 1–6 is 4,991 words / 2,632 characters; ja/ko remain starter previews. |
 | Furigana / ruby data format | P11 polish | Readings stored as plain strings in the schema; ruby-style tokens deferred. |
 | Device/emulator for instrumented tests | G5, on-device evidence | Still none — only API 34/36 platforms installed, no AVD; no physical device. |

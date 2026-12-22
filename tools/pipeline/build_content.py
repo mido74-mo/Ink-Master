@@ -31,12 +31,21 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from manual_data import JAMO, KANA, compose_cv  # noqa: E402
 from normalize import PipelineError, normalize_hanzi_medians, validate_bundle  # noqa: E402
+import zh_sources  # noqa: E402
 
 HANZI_WRITER_DATA_VERSION = "2.0.1"
 HANZI_URL = "https://cdn.jsdelivr.net/npm/hanzi-writer-data@{version}/{char}.json"
 DEFAULT_CACHE = Path(__file__).resolve().parent / "data" / "raw" / "hanzi"
 ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_OUT = ROOT / "app" / "src" / "main" / "assets"
+
+ZH_LEVELS = (
+    ("zh-hsk1", 1, "HSK 1", 0, False),
+    ("zh-hsk2", 2, "HSK 2", 1, False),
+    ("zh-hsk3", 3, "HSK 3", 2, True),
+    ("zh-hsk4", 4, "HSK 4", 3, True),
+)
+MEANING_LIMIT = 120
 
 ATTRIBUTION = """\
 Ink Master — Content Attribution
@@ -52,6 +61,23 @@ https://github.com/skishore/makemeahanzi/blob/master/APL/english/ARPHICPL.TXT.
 Used for: Mandarin character stroke order and shape, and for the shared Hanzi
 glyphs in the Japanese JLPT N5 preview level.
 
+Mandarin vocabulary (HSK 1-4) and character references
+-------------------------------------------------------
+Vocabulary: the HSK 2.0 word lists (old exclusive levels 1-4) from
+drkameleon/complete-hsk-vocabulary at commit {hsk_commit}
+(https://github.com/drkameleon/complete-hsk-vocabulary), released under the MIT
+License and carrying the HSK word lists from clem109/hsk-vocabulary. Word pinyin
+and English glosses in that dataset are derived from CC-CEDICT
+(https://cc-cedict.org/, Creative Commons Attribution-ShareAlike 4.0
+International). The full CC BY-SA 4.0 license text ships as CC-BY-SA-4.0.txt.
+Glosses longer than {meaning_limit} characters are truncated in the app assets.
+Single-character readings and glosses for characters without a hand-written entry
+come from the Unicode Unihan database, version {unihan_version}
+(https://www.unicode.org/Public/{unihan_version}/ucd/Unihan.zip), used under the
+Unicode License v3; the full license text ships as UNICODE-LICENSE.txt. Where
+Unihan lists several readings, the first (most common) is used. The 37 characters
+in the original starter levels keep their hand-written readings and meanings.
+
 Japanese kana and Korean Hangul strokes
 ---------------------------------------
 The hiragana, katakana, jamo and composed syllable strokes in the Japanese and
@@ -59,12 +85,14 @@ Korean preview packs were hand-authored for this project as simplified practice
 approximations. They are not copied from a third-party dataset and are not
 claimed to be calligraphic reference data.
 
-Vocabulary, sentences and stories
----------------------------------
-The starter vocabulary, example sentences and the Mandarin story "小明上山"
-were written for this project as preview content. The story has NOT yet been
-reviewed by a native speaker; the app displays a pending-review note for it.
-This is a starter preview pack, not the full HSK / JLPT / TOPIK curriculum.
+Sentences and stories
+---------------------
+The Mandarin example sentences and the stories "小明上山" and "周末去公园" were
+written for this project as practice content. The stories have NOT yet been
+reviewed by a native speaker; the app displays a pending-review note for them.
+The Mandarin levels cover the full old HSK 1-4 character and word lists, while
+the sentences and stories are curated samples rather than a complete curriculum.
+The Japanese and Korean packs remain starter previews (no stories yet).
 """
 
 # ---------------------------------------------------------------------------
@@ -143,12 +171,25 @@ ZH_WORDS = [
 ZH_SENTENCES = [
     ("zh-s-riyue", "zh-hsk1", "日月山水。", "rì yuè shān shuǐ.", "Sun, moon, mountains, water."),
     ("zh-s-shanren", "zh-hsk1", "一人，二人，三人。", "yī rén, èr rén, sān rén.", "One person, two people, three people."),
+    ("zh-s-nihaoma", "zh-hsk1", "你好吗？", "nǐ hǎo ma?", "How are you?"),
+    ("zh-s-henhao", "zh-hsk1", "我很好，谢谢。", "wǒ hěn hǎo, xiè xie.", "I am very well, thank you."),
+    ("zh-s-tianqi", "zh-hsk1", "今天天气很好。", "jīn tiān tiān qì hěn hǎo.", "The weather is very good today."),
     ("zh-s-haoren", "zh-hsk2", "你是好人。", "nǐ shì hǎo rén.", "You are a good person."),
     ("zh-s-shangshan", "zh-hsk2", "上山，下山。", "shàng shān, xià shān.", "Up the mountain, down the mountain."),
-    ("zh-s-jintianhao", "zh-hsk2", "我今天好。", "wǒ jīn tiān hǎo.", "I am well today."),
+    ("zh-s-jintianhao", "zh-hsk2", "我今天很好。", "wǒ jīn tiān hěn hǎo.", "I am very well today."),
+    ("zh-s-pengyou", "zh-hsk2", "他是我朋友。", "tā shì wǒ péng you.", "He is my friend."),
+    ("zh-s-yiqichifan", "zh-hsk2", "我们一起吃饭吧。", "wǒ men yī qǐ chī fàn ba.", "Let's eat together."),
+    ("zh-s-yisishu", "zh-hsk2", "这本书很有意思。", "zhè běn shū hěn yǒu yì si.", "This book is very interesting."),
     ("zh-s-kanshu", "zh-hsk3", "我今天看书。", "wǒ jīn tiān kàn shū.", "I read a book today."),
     ("zh-s-zhongguo", "zh-hsk3", "中国有山有水。", "zhōng guó yǒu shān yǒu shuǐ.", "China has mountains and water."),
     ("zh-s-xiaoming", "zh-hsk3", "小明上山看日出。", "xiǎo míng shàng shān kàn rì chū.", "Xiao Ming goes up the mountain to watch the sunrise."),
+    ("zh-s-beijing", "zh-hsk3", "明天我要去北京。", "míng tiān wǒ yào qù běi jīng.", "Tomorrow I am going to Beijing."),
+    ("zh-s-yinyue", "zh-hsk3", "他喜欢听音乐。", "tā xǐ huan tīng yīn yuè.", "He likes listening to music."),
+    ("zh-s-xiayu", "zh-hsk3", "外面下雨了，请带伞。", "wài miàn xià yǔ le, qǐng dài sǎn.", "It is raining outside; please take an umbrella."),
+    ("zh-s-hanyu", "zh-hsk4", "我正在学习汉语。", "wǒ zhèng zài xué xí hàn yǔ.", "I am learning Chinese."),
+    ("zh-s-suiran", "zh-hsk4", "虽然天气很冷，但是我还是去跑步了。", "suī rán tiān qì hěn lěng, dàn shì wǒ hái shì qù pǎo bù le.", "Although the weather was cold, I still went running."),
+    ("zh-s-chuanghu", "zh-hsk4", "请把窗户打开。", "qǐng bǎ chuāng hu dǎ kāi.", "Please open the window."),
+    ("zh-s-dianying", "zh-hsk4", "这个周末我打算和朋友去看电影。", "zhè ge zhōu mò wǒ dǎ suàn hé péng you qù kàn diàn yǐng.", "This weekend I plan to go to the movies with friends."),
 ]
 
 ZH_STORIES = [
@@ -176,7 +217,37 @@ ZH_STORIES = [
         ],
         "reviewedBy": None,
         "reviewedOn": None,
-    }
+    },
+    {
+        "id": "zh-st-park",
+        "levelId": "zh-hsk4",
+        "title": "周末去公园",
+        "titleReading": "Zhōumò qù gōngyuán",
+        "paragraphs": [
+            {
+                "text": "这个周末，我和朋友去公园。",
+                "reading": "zhè ge zhōu mò, wǒ hé péng you qù gōng yuán.",
+                "translation": "This weekend, I go to the park with a friend.",
+            },
+            {
+                "text": "公园里有很多花和树，天气也很暖和。",
+                "reading": "gōng yuán lǐ yǒu hěn duō huā hé shù, tiān qì yě hěn nuǎn huo.",
+                "translation": "There are many flowers and trees in the park, and the weather is warm.",
+            },
+            {
+                "text": "我们一边走，一边聊天，非常开心。",
+                "reading": "wǒ men yī biān zǒu, yī biān liáo tiān, fēi cháng kāi xīn.",
+                "translation": "We walk and chat at the same time, very happy.",
+            },
+            {
+                "text": "下午，我们还在公园里看了很多花。",
+                "reading": "xià wǔ, wǒ men hái zài gōng yuán lǐ kàn le hěn duō huā.",
+                "translation": "In the afternoon, we also looked at many flowers in the park.",
+            },
+        ],
+        "reviewedBy": None,
+        "reviewedOn": None,
+    },
 ]
 
 # ---------------------------------------------------------------------------
@@ -348,12 +419,15 @@ def build_bundle(
     language: str,
     *,
     fetch: Callable[[str], list[list[list[float]]]] | None = None,
+    hsk_words: Sequence[dict[str, Any]] | None = None,
+    unihan: dict[str, dict[str, str]] | None = None,
+    offline: bool = False,
 ) -> dict[str, Any]:
     """Build one language bundle. `fetch` defaults to the cached network source."""
     if language == "zh":
         if fetch is None:
             raise PipelineError("a hanzi median source is required for Mandarin")
-        return _build_zh(fetch)
+        return _build_zh(fetch, hsk_words=hsk_words, unihan=unihan, offline=offline)
     if language == "ja":
         if fetch is None:
             raise PipelineError("a hanzi median source is required for Japanese kanji")
@@ -384,17 +458,44 @@ def _check_strokes(strokes: dict[str, list[list[list[float]]]], label: str) -> N
                     raise PipelineError(f"{label} {glyph!r} stroke {i} has point outside unit box: {p!r}")
 
 
-def _build_zh(fetch: Callable[[str], list[list[list[float]]]]) -> dict[str, Any]:
+def _is_hanzi(ch: str) -> bool:
+    return "\u4e00" <= ch <= "\u9fff"
+
+
+def _truncate(text: str, limit: int = MEANING_LIMIT) -> str:
+    text = " ".join(text.split())
+    if len(text) <= limit:
+        return text
+    cut = text[: limit - 1].rstrip()
+    if " " in cut:
+        cut = cut.rsplit(" ", 1)[0]
+    return cut.rstrip(",;: ") + "…"
+
+
+def _word_id(text: str) -> str:
+    return "zh-w-" + "-".join(f"{ord(ch):04x}" for ch in text)
+
+
+def _build_zh(
+    fetch: Callable[[str], list[list[list[float]]]],
+    *,
+    hsk_words: Sequence[dict[str, Any]] | None = None,
+    unihan: dict[str, dict[str, str]] | None = None,
+    offline: bool = False,
+) -> dict[str, Any]:
+    words_source = list(hsk_words) if hsk_words is not None else zh_sources.load_hsk_words(offline=offline)
+    unihan_source = unihan if unihan is not None else zh_sources.load_unihan(offline=offline)
+
     levels = [
-        {"id": "zh-hsk1", "language": "zh", "name": "HSK 1 starter", "order": 0, "isAdvanced": False},
-        {"id": "zh-hsk2", "language": "zh", "name": "HSK 2 starter", "order": 1, "isAdvanced": False},
-        {"id": "zh-hsk3", "language": "zh", "name": "HSK 3 starter", "order": 2, "isAdvanced": True},
+        {"id": level_id, "language": "zh", "name": name, "order": order, "isAdvanced": advanced}
+        for level_id, _num, name, order, advanced in ZH_LEVELS
     ]
-    groups = [("zh-hsk1", ZH_HSK1), ("zh-hsk2", ZH_HSK2), ("zh-hsk3", ZH_HSK3)]
+    curated_groups = [("zh-hsk1", ZH_HSK1), ("zh-hsk2", ZH_HSK2), ("zh-hsk3", ZH_HSK3)]
     characters: list[dict[str, Any]] = []
-    for level_id, rows in groups:
+    by_glyph: dict[str, dict[str, Any]] = {}
+    for level_id, rows in curated_groups:
         for key, glyph, reading, meaning in rows:
-            characters.append({
+            character = {
                 "id": f"{level_id}-{key}",
                 "levelId": level_id,
                 "glyph": glyph,
@@ -402,7 +503,44 @@ def _build_zh(fetch: Callable[[str], list[list[list[float]]]]) -> dict[str, Any]
                 "meaning": meaning,
                 "tags": ["hsk"],
                 "strokes": _hanzi_strokes(glyph, fetch, f"zh character {key}"),
-            })
+            }
+            characters.append(character)
+            by_glyph[glyph] = character
+
+    words_by_level: dict[int, list[dict[str, Any]]] = {num: [] for _lid, num, _n, _o, _a in ZH_LEVELS}
+    for entry in words_source:
+        level = int(entry["level"])
+        if level not in words_by_level:
+            raise PipelineError(f"HSK word {entry['simplified']!r} has unsupported level {level!r}")
+        words_by_level[level].append(entry)
+    for rows in words_by_level.values():
+        rows.sort(key=lambda w: (int(w.get("frequency", 1_000_000)), str(w["simplified"])))
+
+    # Add every Hanzi used by HSK 1-4 words to the lowest level whose word list uses it.
+    # Existing curated characters keep their original IDs, levels and readings.
+    for _level_id, num, _name, _order, _advanced in ZH_LEVELS:
+        for entry in words_by_level[num]:
+            for ch in str(entry["simplified"]):
+                if not _is_hanzi(ch):
+                    raise PipelineError(f"HSK word {entry['simplified']!r} contains non-Hanzi {ch!r}")
+                if ch in by_glyph:
+                    continue
+                meta = unihan_source.get(ch)
+                if not meta or not meta.get("reading") or not meta.get("meaning"):
+                    raise PipelineError(
+                        f"no Unihan reading/gloss for {ch!r} (HSK level {num} word {entry['simplified']!r})"
+                    )
+                character = {
+                    "id": f"zh-hsk{num}-u{ord(ch):04x}",
+                    "levelId": f"zh-hsk{num}",
+                    "glyph": ch,
+                    "reading": meta["reading"],
+                    "meaning": _truncate(meta["meaning"]),
+                    "tags": ["hsk"],
+                    "strokes": _hanzi_strokes(ch, fetch, f"zh character {ch}"),
+                }
+                characters.append(character)
+                by_glyph[ch] = character
 
     bundle: dict[str, Any] = {
         "schemaVersion": 1,
@@ -414,15 +552,53 @@ def _build_zh(fetch: Callable[[str], list[list[list[float]]]]) -> dict[str, Any]
         "stories": [],
     }
     glyph_to_id = {c["glyph"]: c["id"] for c in characters}
+    known_glyphs = set(glyph_to_id)
+
+    # HSK words resolve to their HSK level; curated words that are not HSK words keep
+    # their original level. Curated IDs, readings and meanings are preserved.
+    hsk_level_by_text: dict[str, int] = {}
+    for entry in words_source:
+        text = str(entry["simplified"])
+        if text in hsk_level_by_text:
+            raise PipelineError(f"duplicate HSK word across levels: {text!r}")
+        hsk_level_by_text[text] = int(entry["level"])
+
+    curated_texts: set[str] = set()
+    curated_by_level: dict[str, list[tuple[str, str, str, str]]] = {}
     for wid, level_id, text, reading, meaning in ZH_WORDS:
-        bundle["words"].append({
-            "id": wid, "levelId": level_id, "text": text, "reading": reading, "meaning": meaning,
-            "characterIds": _refs_for_text(text, glyph_to_id, set(glyph_to_id), f"word {wid}"),
-        })
+        curated_texts.add(text)
+        hsk_level = hsk_level_by_text.get(text)
+        resolved_level = f"zh-hsk{hsk_level}" if hsk_level is not None else level_id
+        curated_by_level.setdefault(resolved_level, []).append((wid, text, reading, meaning))
+
+    for level_id, num, _name, _order, _advanced in ZH_LEVELS:
+        for wid, text, reading, meaning in curated_by_level.get(level_id, []):
+            bundle["words"].append({
+                "id": wid,
+                "levelId": level_id,
+                "text": text,
+                "reading": reading,
+                "meaning": meaning,
+                "characterIds": _refs_for_text(text, glyph_to_id, known_glyphs, f"word {wid}"),
+            })
+        for entry in words_by_level[num]:
+            text = str(entry["simplified"])
+            if text in curated_texts:
+                continue
+            wid = _word_id(text)
+            bundle["words"].append({
+                "id": wid,
+                "levelId": level_id,
+                "text": text,
+                "reading": str(entry["pinyin"]),
+                "meaning": _truncate(str(entry["meaning"])),
+                "characterIds": _refs_for_text(text, glyph_to_id, known_glyphs, f"word {wid}"),
+            })
+
     for sid, level_id, text, reading, translation in ZH_SENTENCES:
         bundle["sentences"].append({
             "id": sid, "levelId": level_id, "text": text, "reading": reading, "translation": translation,
-            "characterIds": _refs_for_text(text, glyph_to_id, set(glyph_to_id), f"sentence {sid}"),
+            "characterIds": _refs_for_text(text, glyph_to_id, known_glyphs, f"sentence {sid}"),
         })
     for story in ZH_STORIES:
         paras = story["paragraphs"]
@@ -433,7 +609,7 @@ def _build_zh(fetch: Callable[[str], list[list[list[float]]]]) -> dict[str, Any]
             "title": story["title"],
             "titleReading": story["titleReading"],
             "paragraphs": [dict(p) for p in paras],
-            "characterIds": _refs_for_text(all_text, glyph_to_id, set(glyph_to_id), f"story {story['id']}"),
+            "characterIds": _refs_for_text(all_text, glyph_to_id, known_glyphs, f"story {story['id']}"),
             "reviewedBy": story["reviewedBy"],
             "reviewedOn": story["reviewedOn"],
         })
@@ -543,10 +719,37 @@ def _build_ko() -> dict[str, Any]:
     return bundle
 
 
+def _prefetch_hanzi(
+    glyphs: Sequence[str],
+    cache: Path,
+    fetch: Callable[[str], list[list[list[float]]]],
+) -> None:
+    """Warm the Hanzi cache in parallel for glyphs not cached yet."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    missing = sorted({g for g in glyphs if not (cache / f"{urllib.parse.quote(g)}.json").exists()})
+    if not missing:
+        return
+    failures: list[tuple[str, Exception]] = []
+
+    def work(glyph: str) -> None:
+        try:
+            fetch(glyph)
+        except Exception as exc:  # surfaced below with the glyph name
+            failures.append((glyph, exc))
+
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        list(pool.map(work, missing))
+    if failures:
+        glyph, exc = failures[0]
+        raise PipelineError(f"could not fetch Hanzi data for {glyph!r}: {exc}") from exc
+
+
 def build_all(
     *,
     cache_dir: Path = DEFAULT_CACHE,
     out_dir: Path = DEFAULT_OUT,
+    raw_dir: Path = zh_sources.DEFAULT_RAW,
     offline: bool = False,
 ) -> dict[str, dict[str, Any]]:
     """Fetch/cache Hanzi data, build all three bundles, validate and write assets."""
@@ -555,14 +758,27 @@ def build_all(
     content_dir = out / "content"
     content_dir.mkdir(parents=True, exist_ok=True)
 
+    hsk_words = zh_sources.load_hsk_words(raw_dir=raw_dir, offline=offline)
+    unihan = zh_sources.load_unihan(raw_dir=raw_dir, offline=offline)
+
     def fetch(glyph: str) -> list[list[list[float]]]:
         if offline and not (cache / f"{urllib.parse.quote(glyph)}.json").exists():
             raise PipelineError(f"offline mode: {glyph!r} is not cached in {cache}")
         return fetch_hanzi_medians(glyph, cache)
 
+    if not offline:
+        needed: set[str] = {glyph for _key, glyph, _reading, _meaning in JA_N5}
+        needed.update(glyph for _level_id, rows in (("zh-hsk1", ZH_HSK1), ("zh-hsk2", ZH_HSK2), ("zh-hsk3", ZH_HSK3)) for _k, glyph, _r, _m in rows)
+        for word in hsk_words:
+            needed.update(ch for ch in str(word["simplified"]) if _is_hanzi(ch))
+        _prefetch_hanzi(sorted(needed), cache, fetch)
+
     bundles: dict[str, dict[str, Any]] = {}
     for language in ("zh", "ja", "ko"):
-        bundle = build_bundle(language, fetch=fetch)
+        if language == "zh":
+            bundle = build_bundle(language, fetch=fetch, hsk_words=hsk_words, unihan=unihan, offline=offline)
+        else:
+            bundle = build_bundle(language, fetch=fetch)
         errors = validate_bundle(bundle, language=language)
         if errors:
             raise PipelineError(f"{language} bundle failed validation:\n  - " + "\n  - ".join(errors))
@@ -573,7 +789,13 @@ def build_all(
         path.write_text(json.dumps(bundle, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
     (out / "ATTRIBUTION.txt").write_text(
-        ATTRIBUTION.format(version=HANZI_WRITER_DATA_VERSION), encoding="utf-8"
+        ATTRIBUTION.format(
+            version=HANZI_WRITER_DATA_VERSION,
+            hsk_commit=zh_sources.HSK_COMMIT,
+            unihan_version=zh_sources.UNIHAN_VERSION,
+            meaning_limit=MEANING_LIMIT,
+        ),
+        encoding="utf-8",
     )
     return bundles
 

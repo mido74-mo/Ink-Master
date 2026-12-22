@@ -83,7 +83,34 @@ class ContentAssetsTest {
     }
 
     @Test
-    fun `chinese bundle includes an advanced story and flags unreviewed stories honestly`() {
+    fun `chinese bundle covers HSK 1 to 4 with complete per-level content`() {
+        val zh = bundle(LanguageId.ZH)
+        assertEquals(listOf("HSK 1", "HSK 2", "HSK 3", "HSK 4"), zh.levels.map { it.name })
+        assertEquals(4, zh.levels.size)
+        assertTrue("expected at least 1,000 characters", zh.characters.size >= 1000)
+        assertTrue("expected at least 1,100 words", zh.words.size >= 1100)
+        for (level in zh.levels) {
+            assertTrue("${level.id} has no characters", zh.charactersFor(level.id).isNotEmpty())
+            assertTrue("${level.id} has no words", zh.wordsFor(level.id).isNotEmpty())
+            assertTrue("${level.id} has no sentences", zh.sentencesFor(level.id).isNotEmpty())
+        }
+        val advanced = zh.levels.filter { it.isAdvanced }
+        assertEquals(listOf("zh-hsk3", "zh-hsk4"), advanced.map { it.id })
+        for (level in advanced) {
+            assertTrue("${level.id} has no story", zh.storiesFor(level.id).isNotEmpty())
+        }
+        // Starter IDs stay stable for existing saved progress and golden fixtures.
+        val charIds = zh.characters.map { it.id }.toSet()
+        assertTrue(charIds.containsAll(listOf("zh-hsk1-yi", "zh-hsk2-huo", "zh-hsk3-ming")))
+        val words = zh.words.associateBy { it.id }
+        assertEquals("zh-hsk1", words.getValue("zh-w-jintian").levelId)
+        assertEquals("zh-hsk1", words.getValue("zh-w-zhongguo").levelId)
+        assertTrue(zh.characters.all { it.reading.isNotBlank() && it.meaning.isNotBlank() })
+        assertTrue(zh.words.all { it.meaning.length <= 120 })
+    }
+
+    @Test
+    fun `chinese bundle includes advanced stories and flags unreviewed stories honestly`() {
         val zh = bundle(LanguageId.ZH)
         val advanced = zh.levels.filter { it.isAdvanced }
         assertTrue(advanced.isNotEmpty())
@@ -91,7 +118,7 @@ class ContentAssetsTest {
         assertTrue(stories.isNotEmpty())
         val unreviewed = stories.filter { it.reviewedBy == null }
         assertTrue(unreviewed.all { it.reviewedOn == null })
-        // Starter content has not been reviewed by a human teacher yet.
+        // Stories have not been reviewed by a human teacher yet.
         assertTrue(stories.any { it.reviewedBy == null })
     }
 
@@ -100,7 +127,15 @@ class ContentAssetsTest {
         val text = File("src/main/assets/ATTRIBUTION.txt").readText(Charsets.UTF_8)
         assertTrue(text.contains("hanzi-writer-data"))
         assertTrue(text.contains("Make Me a Hanzi"))
+        assertTrue(text.contains("complete-hsk-vocabulary"))
+        assertTrue(text.contains("CC-CEDICT"))
+        assertTrue(text.contains("CC BY-SA 4.0"))
+        assertTrue(text.contains("Unihan"))
+        assertTrue(text.contains("Unicode License v3"))
         assertFalse(text.isBlank())
+        for (name in listOf("ARPHICPL.TXT", "CC-BY-SA-4.0.txt", "UNICODE-LICENSE.txt")) {
+            assertTrue("$name missing", File("src/main/assets/$name").exists())
+        }
         assertTrue(File("src/main/assets/content/ja.json").exists())
         assertTrue(File("src/main/assets/content/ko.json").exists())
     }

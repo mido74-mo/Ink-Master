@@ -9,6 +9,7 @@ sys.path.insert(0, str(PIPELINE_DIR))
 import build_content  # noqa: E402
 import manual_data  # noqa: E402
 import normalize  # noqa: E402
+import zh_sources  # noqa: E402
 
 
 def fake_hanzi(glyph: str):
@@ -18,6 +19,54 @@ def fake_hanzi(glyph: str):
         [[100, 900 - (code % 50)], [512, 512], [900, 200 + (code % 40)]],
         [[200, 200], [500, 500 + (code % 30)], [850, 850]],
     ]
+
+
+def fixture_zh_sources():
+    """Small offline HSK/Unihan stand-ins that cover every shipped sentence glyph."""
+    curated = {
+        glyph
+        for rows in (build_content.ZH_HSK1, build_content.ZH_HSK2, build_content.ZH_HSK3)
+        for _key, glyph, _reading, _meaning in rows
+    }
+    texts = [text for _sid, _lid, text, _reading, _translation in build_content.ZH_SENTENCES]
+    for story in build_content.ZH_STORIES:
+        texts.append(story["title"])
+        texts.extend(para["text"] for para in story["paragraphs"])
+    needed = sorted(
+        {
+            ch
+            for text in texts
+            for ch in text
+            if "\u4e00" <= ch <= "\u9fff" and ch not in curated
+        }
+    )
+    words = [
+        # Curated word that is also an HSK word: keeps its ID but resolves to HSK 1.
+        {"level": 1, "simplified": "今天", "pinyin": "jīn tiān", "meaning": "today", "frequency": 1},
+        # New HSK word whose characters are not in the curated starter set.
+        {"level": 2, "simplified": "学习", "pinyin": "xué xí", "meaning": "to study", "frequency": 2},
+    ]
+    for i, ch in enumerate(needed):
+        if ch in "学习":
+            continue
+        words.append({
+            "level": 1 + (i % 4),
+            "simplified": ch,
+            "pinyin": "x",
+            "meaning": "test gloss",
+            "frequency": 10 + i,
+        })
+    seen: set[str] = set()
+    unique: list[dict] = []
+    for word in words:
+        if word["simplified"] in seen:
+            continue
+        seen.add(word["simplified"])
+        unique.append(word)
+    unihan = {ch: {"reading": "x", "meaning": "test gloss"} for ch in needed}
+    unihan["学"] = {"reading": "xué", "meaning": "study"}
+    unihan["习"] = {"reading": "xí", "meaning": "practice"}
+    return unique, unihan
 
 
 class NormalizeTests(unittest.TestCase):
@@ -79,28 +128,68 @@ class BundleTests(unittest.TestCase):
     def _bundle(self, language: str):
         if language == "ko":
             return build_content.build_bundle(language)
+        if language == "zh":
+            words, unihan = fixture_zh_sources()
+            return build_content.build_bundle(
+                language, fetch=fake_hanzi, hsk_words=words, unihan=unihan
+            )
         return build_content.build_bundle(language, fetch=fake_hanzi)
 
     def test_zh_bundle_shape_and_validation(self):
         bundle = self._bundle("zh")
         self.assertEqual(normalize.validate_bundle(bundle, language="zh"), [])
-        self.assertEqual(len(bundle["characters"]), 37)
-        self.assertEqual(len(bundle["levels"]), 3)
+        self.assertEqual(
+            [lv["id"] for lv in bundle["levels"]],
+            ["zh-hsk1", "zh-hsk2", "zh-hsk3", "zh-hsk4"],
+        )
+        self.assertEqual([lv["name"] for lv in bundle["levels"]], ["HSK 1", "HSK 2", "HSK 3", "HSK 4"])
+        self.assertEqual(
+            [lv["isAdvanced"] for lv in bundle["levels"]], [False, False, True, True]
+        )
         ids = {c["id"] for c in bundle["characters"]}
         self.assertEqual(len(ids), len(bundle["characters"]))
+        # Curated starter characters keep their original IDs, levels and glyphs.
+        by_id = {c["id"]: c for c in bundle["characters"]}
+        self.assertEqual(by_id["zh-hsk1-yi"]["glyph"], "一")
+        self.assertEqual(by_id["zh-hsk2-huo"]["levelId"], "zh-hsk2")
+        self.assertEqual(by_id["zh-hsk3-ming"]["levelId"], "zh-hsk3")
+        # New HSK characters use codepoint IDs at the lowest level that uses them.
+        self.assertEqual(by_id["zh-hsk2-u5b66"]["glyph"], "学")
+        self.assertEqual(by_id["zh-hsk2-u5b66"]["reading"], "xué")
         for c in bundle["characters"]:
             self.assertEqual([s["index"] for s in c["strokes"]], list(range(len(c["strokes"]))))
             for s in c["strokes"]:
                 self.assertGreaterEqual(len(s["points"]), 1)
-        story = bundle["stories"][0]
-        self.assertIsNone(story["reviewedBy"])
-        self.assertIsNone(story["reviewedOn"])
-        self.assertTrue(story["characterIds"])
+        stories = bundle["stories"]
+        self.assertEqual({s["levelId"] for s in stories}, {"zh-hsk3", "zh-hsk4"})
+        for story in stories:
+            self.assertIsNone(story["reviewedBy"])
+            self.assertIsNone(story["reviewedOn"])
+            self.assertTrue(story["characterIds"])
         # Every word/sentence/story reference points at a real character.
         for key in ("words", "sentences", "stories"):
             for item in bundle[key]:
                 for ref in item["characterIds"]:
                     self.assertIn(ref, ids)
+        # Curated word that is also HSK 1 keeps its ID and text but resolves to HSK 1.
+        words = {w["id"]: w for w in bundle["words"]}
+        self.assertEqual(words["zh-w-jintian"]["levelId"], "zh-hsk1")
+        self.assertEqual(words["zh-w-jintian"]["text"], "今天")
+        # Curated word outside HSK keeps its original level.
+        self.assertEqual(words["zh-w-zhongguo"]["levelId"], "zh-hsk3")
+        # New HSK words get codepoint IDs and HSK level.
+        study = words["zh-w-5b66-4e60"]
+        self.assertEqual(study["text"], "学习")
+        self.assertEqual(study["levelId"], "zh-hsk2")
+        self.assertEqual(len(study["characterIds"]), 2)
+
+    def test_zh_meaning_truncation_and_word_id(self):
+        self.assertEqual(build_content._word_id("学习"), "zh-w-5b66-4e60")
+        long_text = "word " * 40
+        truncated = build_content._truncate(long_text)
+        self.assertLessEqual(len(truncated), build_content.MEANING_LIMIT)
+        self.assertTrue(truncated.endswith("…"))
+        self.assertEqual(build_content._truncate("  short   gloss  "), "short gloss")
 
     def test_zh_rejects_unpackaged_sentence_character(self):
         # Guard against silently referencing a glyph with no stroke data.
@@ -161,6 +250,84 @@ class BundleTests(unittest.TestCase):
         self.assertTrue(any("duplicate character id" in e for e in errors))
 
 
+class ZhSourcesTests(unittest.TestCase):
+    def test_parse_hsk_entries_normalises_and_rejects_incomplete(self):
+        raw = [{
+            "simplified": "学习",
+            "frequency": 42,
+            "forms": [{
+                "transcriptions": {"pinyin": "xué xí"},
+                "meanings": ["to study", "to learn"],
+            }],
+        }]
+        parsed = zh_sources.parse_hsk_entries(2, raw)
+        self.assertEqual(parsed, [{
+            "level": 2,
+            "simplified": "学习",
+            "pinyin": "xué xí",
+            "meaning": "to study",
+            "frequency": 42,
+        }])
+        missing = [{"simplified": "好", "frequency": 1, "forms": [{"transcriptions": {"pinyin": "hǎo"}}]}]
+        with self.assertRaises(normalize.PipelineError):
+            zh_sources.parse_hsk_entries(1, missing)
+        no_freq = [{
+            "simplified": "好",
+            "forms": [{"transcriptions": {"pinyin": "hǎo"}, "meanings": ["good"]}],
+        }]
+        self.assertEqual(zh_sources.parse_hsk_entries(1, no_freq)[0]["frequency"], 1_000_000)
+
+    def test_parse_unihan_uses_first_reading_and_requires_gloss(self):
+        text = "\n".join([
+            "# comment",
+            "U+5B66\tkMandarin\txué",
+            "U+5B66\tkDefinition\tstudy, learn",
+            "U+90FD\tkMandarin\tdōu dū",
+            "U+90FD\tkDefinition\tall, both",
+            "U+597D\tkMandarin\thǎo",
+        ])
+        parsed = zh_sources.parse_unihan_readings(text)
+        self.assertEqual(parsed["学"], {"reading": "xué", "meaning": "study, learn"})
+        self.assertEqual(parsed["都"], {"reading": "dōu", "meaning": "all, both"})
+        self.assertNotIn("好", parsed)  # no definition, so skipped
+
+    def test_cached_sources_load_offline_and_report_missing_cache(self):
+        import io
+        import tempfile
+        import zipfile
+
+        with tempfile.TemporaryDirectory() as tmp:
+            raw_dir = Path(tmp)
+            hsk_dir = raw_dir / "hsk"
+            hsk_dir.mkdir()
+            (hsk_dir / "old-1.json").write_text(
+                json.dumps([{
+                    "simplified": "学习",
+                    "frequency": 3,
+                    "forms": [{
+                        "transcriptions": {"pinyin": "xué xí"},
+                        "meanings": ["to study"],
+                    }],
+                }], ensure_ascii=False),
+                encoding="utf-8",
+            )
+            words = zh_sources.load_hsk_words(levels=(1,), raw_dir=raw_dir, offline=True)
+            self.assertEqual(words[0]["simplified"], "学习")
+            with self.assertRaises(normalize.PipelineError):
+                zh_sources.load_hsk_words(levels=(2,), raw_dir=raw_dir, offline=True)
+
+            unihan_dir = raw_dir / "unihan"
+            unihan_dir.mkdir()
+            readings = "U+5B66\tkMandarin\txué\nU+5B66\tkDefinition\tstudy, learn\n"
+            with zipfile.ZipFile(unihan_dir / "Unihan.zip", "w") as archive:
+                archive.writestr("Unihan_Readings.txt", readings)
+            unihan = zh_sources.load_unihan(raw_dir=raw_dir, offline=True)
+            self.assertEqual(unihan["学"], {"reading": "xué", "meaning": "study, learn"})
+        with tempfile.TemporaryDirectory() as empty:
+            with self.assertRaises(normalize.PipelineError):
+                zh_sources.load_unihan(raw_dir=Path(empty), offline=True)
+
+
 class ShippedAssetsTests(unittest.TestCase):
     assets = build_content.DEFAULT_OUT
 
@@ -171,12 +338,45 @@ class ShippedAssetsTests(unittest.TestCase):
             bundle = json.loads(path.read_text(encoding="utf-8"))
             self.assertEqual(normalize.validate_bundle(bundle, language=language), [])
 
+    def test_shipped_zh_meets_hsk_scale_and_preserves_starter_ids(self):
+        bundle = json.loads((self.assets / "content" / "zh.json").read_text(encoding="utf-8"))
+        self.assertEqual(
+            [lv["id"] for lv in bundle["levels"]],
+            ["zh-hsk1", "zh-hsk2", "zh-hsk3", "zh-hsk4"],
+        )
+        self.assertGreaterEqual(len(bundle["characters"]), 1000)
+        self.assertGreaterEqual(len(bundle["words"]), 1100)
+        for level in bundle["levels"]:
+            lid = level["id"]
+            self.assertTrue(any(c["levelId"] == lid for c in bundle["characters"]), lid)
+            self.assertTrue(any(w["levelId"] == lid for w in bundle["words"]), lid)
+            self.assertTrue(any(s["levelId"] == lid for s in bundle["sentences"]), lid)
+            if level["isAdvanced"]:
+                self.assertTrue(any(st["levelId"] == lid for st in bundle["stories"]), lid)
+        ids = {c["id"] for c in bundle["characters"]}
+        for starter in ("zh-hsk1-yi", "zh-hsk2-huo", "zh-hsk3-ming"):
+            self.assertIn(starter, ids)
+        words = {w["id"]: w for w in bundle["words"]}
+        self.assertEqual(words["zh-w-jintian"]["levelId"], "zh-hsk1")
+        self.assertEqual(words["zh-w-zhongguo"]["levelId"], "zh-hsk1")
+        # All curated readings survived the expansion; new characters carry readings too.
+        self.assertTrue(all(c["reading"].strip() and c["meaning"].strip() for c in bundle["characters"]))
+        self.assertTrue(all(len(w["meaning"]) <= build_content.MEANING_LIMIT for w in bundle["words"]))
+
     def test_attribution_mentions_licenses(self):
         path = self.assets / "ATTRIBUTION.txt"
         self.assertTrue(path.exists())
         text = path.read_text(encoding="utf-8")
         self.assertIn("Arphic Public License", text)
         self.assertIn("hanzi-writer-data", text)
+        self.assertIn("complete-hsk-vocabulary", text)
+        self.assertIn(zh_sources.HSK_COMMIT, text)
+        self.assertIn("CC-CEDICT", text)
+        self.assertIn("CC BY-SA 4.0", text)
+        self.assertIn("Unihan", text)
+        self.assertIn("Unicode License v3", text)
+        for name in ("ARPHICPL.TXT", "CC-BY-SA-4.0.txt", "UNICODE-LICENSE.txt"):
+            self.assertTrue((self.assets / name).exists(), name)
 
 
 class GoldenFixturesTests(unittest.TestCase):

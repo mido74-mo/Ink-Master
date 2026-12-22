@@ -41,12 +41,12 @@
 | Check | Pass condition | How |
 |---|---|---|
 | Clean build | `assembleDebug` from clean checkout | Verified: `./gradlew :app:assembleDebug` → BUILD SUCCESSFUL (APK ~12 MB) |
-| Domain purity | no `android.*` imports in `:domain` | `ArchitectureTest` (green, 74 app tests total) |
+| Domain purity | no `android.*` imports in `:domain` | `ArchitectureTest` (green, 75 app tests total) |
 | No network | `INTERNET` absent from merged manifest | `ArchitectureTest` + merged manifest inspected: only the tool-generated `DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`, no `INTERNET`/`ACCESS_NETWORK_STATE` |
 | No hard-coded colors | zero color literals outside `ui/theme` | `ArchitectureTest.raw colors are defined only in Palette kt` (green) |
-| Reproducible content | pipeline succeeds with pinned inputs | `python3 -m unittest discover -s tools/pipeline/tests` → 18 tests OK (includes golden-fixture freshness/schema) |
+| Reproducible content | pipeline succeeds with pinned inputs | `python3 -m unittest discover -s tools/pipeline/tests` → 23 tests OK (includes golden-fixture freshness/schema) |
 
-**Status now: GREEN** — all checks above shown green on 2026-12-21.
+**Status now: GREEN** — all checks above shown green on 2026-12-22.
 
 ---
 
@@ -64,7 +64,7 @@
 | Story QA | vocabulary-level check passes 100%; human spot-check sample per level signed |
 | Reading aids | pinyin/furigana/romanization present for 100% of sentences and stories |
 
-**Status now: YELLOW** — pipeline, schema, and integrity tests exist, but shipped content is an honest **starter pack**, not the full curriculum: 37 Mandarin characters across 3 levels (20 words, 8 sentences, 1 story), 20 Japanese (10 kana + 10 N5), 18 Korean. All levels have characters and (where provided) words/sentences; only zh-hsk3 is advanced and has 1 story, marked pending review. Attribution for what ships (Make Me a Hanzi / Arphic, hand-authored kana + jamo) is in `app/src/main/assets/ATTRIBUTION.txt` and shown in-app. Full HSK/JLPT/TOPIK sets, Tatoeba sentences, and ja/ko stories are **not** met.
+**Status now: YELLOW** — pipeline, schema, and integrity tests exist, and the Mandarin pack now covers the **old HSK 1–4 character and word lists**: 4 levels (`HSK 1`–`HSK 4`), **1,072 characters** (the 37 starter characters with their original IDs plus 1,035 new characters), **1,210 words**, **21 sentences**, and **2 stories** (one each at `zh-hsk3` and `zh-hsk4`, both marked pending review). Every Mandarin level has characters, words, and sentences; `zh-hsk3`/`zh-hsk4` are advanced and each has one story (the gate asks for ≥3). Japanese remains 20 characters (10 kana + 10 N5) and Korean 18 characters; both have words/sentences but no stories. Reading aids are present on all shipped characters, sentences, and stories. `zh.json` is ~4.9 MB and the debug APK ~12 MB, within budget. Attribution for what ships — Make Me a Hanzi / Arphic (stroke medians), `drkameleon/complete-hsk-vocabulary` at pinned commit `7ac65bf1a6387d35f1ade478906172a19311c7f9` with CC-CEDICT-derived definitions (CC BY-SA 4.0), Unihan 16.0.0 (Unicode License v3), and hand-authored kana/jamo — is in `app/src/main/assets/ATTRIBUTION.txt`, shown in-app, with license texts (`ARPHICPL.TXT`, `CC-BY-SA-4.0.txt`, `UNICODE-LICENSE.txt`) shipped. Still **not met**: HSK 5–6 (old HSK 1–6 is 4,991 words / 2,632 characters), full JLPT/TOPIK sets, curated sentence/story coverage across every level, the ≥3-stories-per-advanced-level target, human story spot-checks, a pinned-corpus 80% token-coverage report, and ja/ko stories.
 
 ---
 
@@ -178,7 +178,7 @@ Accuracy **0.9825** (≥ 0.95), false-accept **0.0219** (≤ 0.05), false-reject
 | Accent + isolation | ✓ | ✓ | ✓ |
 | Same gates G1–G7 | ✓ | ✓ | ✓ |
 
-**Status now: YELLOW** — the data model, scoring, persistence, settings, and UI are trilingual with per-language accents and isolated progress (zh/ja/ko each have starter levels, words, sentences). Stroke data is distinct per language (zh medians; ja kana hand-authored + shared kanji with separate IDs; ko authored jamo). Reading aids present for all shipped content. **Missing:** full JLPT/TOPIK sets, ja/ko stories, bundled per-language fonts (system Noto fallback is used), and the same depth of content as Mandarin.
+**Status now: YELLOW** — the data model, scoring, persistence, settings, and UI are trilingual with per-language accents and isolated progress (zh/ja/ko each have levels, words, sentences; zh now has HSK 1–4 with 1,072 characters). Stroke data is distinct per language (zh medians; ja kana hand-authored + shared kanji with separate IDs; ko authored jamo). Reading aids present for all shipped content. **Missing:** full HSK 5–6, JLPT/TOPIK sets, ja/ko stories, bundled per-language fonts (system Noto fallback is used), and the same depth of content as Mandarin.
 
 ---
 
@@ -198,15 +198,15 @@ Accuracy **0.9825** (≥ 0.95), false-accept **0.0219** (≤ 0.05), false-reject
 
 | PRD DoD clause | Evidence required | Current status |
 |---|---|---|
-| All target characters render and score correctly | G2 + G3 reports | **Partially met** — shipped starter characters score via a tested engine; the synthetic golden corpus meets the accuracy/false-accept/false-reject targets; full target sets not shipped and recorded human traces are still absent |
+| All target characters render and score correctly | G2 + G3 reports | **Partially met** — all 1,072 shipped Mandarin characters render and score via a tested engine; the synthetic golden corpus meets the accuracy/false-accept/false-reject targets; HSK 5–6 and full JLPT/TOPIK sets are not shipped and recorded human traces are still absent |
 | Works in airplane mode with no internet permission | G6 | **Met statically** — manifest + code grep evidence; on-device recording pending |
 | Progress survives close/reopen | G7 | **Met by design + unit tests**; on-device rehearsal pending |
-| Each level has characters, words, sentences | G2 | **Partially met** — every shipped level has characters; words/sentences vary by level; ja-kana has none by design |
-| Advanced levels have stories | G2 | **Partially met** — zh-hsk3 has 1 story (pending review); ja/ko have no advanced levels yet |
-| Stories pass human spot-check | signed QA sheet | **Not met** — story is labeled pending review in-app |
-| Same checks for Japanese and Korean | G8 | **Partially met** — same code paths, starter content only |
+| Each level has characters, words, sentences | G2 | **Met for Mandarin HSK 1–4** (and every shipped ja/ko level except the kana basics level, which has no words/sentences by design) |
+| Advanced levels have stories | G2 | **Partially met** — `zh-hsk3` and `zh-hsk4` each have 1 story (both pending review; gate asks for ≥3); ja/ko have no advanced levels yet |
+| Stories pass human spot-check | signed QA sheet | **Not met** — both stories are labeled pending review in-app |
+| Same checks for Japanese and Korean | G8 | **Partially met** — same code paths, starter preview content only |
 
-As of 2026-12-22 the first runnable build exists (v0.1.0): 74 app unit tests, 78 domain unit tests, 18 pipeline tests, all green; `assembleDebug` green. Task 10's synthetic golden corpus (20 characters × 5 variants) is in place and meets the accuracy / false-accept / false-reject targets (G3 corpus gates green, with synthetic-corpus and on-device caveats). The remaining gaps are full-scale content (G2), recorded human traces and on-device scoring latency (G3), and every on-device check (G4/G5/G6/G7/G9) — blocked on content authoring and the absence of a device or emulator.
+As of 2026-12-22 the runnable build (v0.1.0) has 75 app unit tests, 78 domain unit tests, 23 pipeline tests, all green; `assembleDebug` green. Task 10's synthetic golden corpus (20 characters × 5 variants) is in place and meets the accuracy / false-accept / false-reject targets (G3 corpus gates green, with synthetic-corpus and on-device caveats). The Mandarin pack now covers old HSK 1–4 (1,072 characters, 1,210 words, 21 sentences, 2 stories) with existing starter IDs preserved. The remaining gaps are HSK 5–6, full JLPT/TOPIK content and ja/ko stories, story human review, a pinned-corpus coverage report, recorded human traces and on-device scoring latency (G3), and every on-device check (G4/G5/G6/G7/G9) — blocked on content authoring/review and the absence of a device or emulator.
 
 ---
 

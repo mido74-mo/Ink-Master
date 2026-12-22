@@ -16,21 +16,21 @@ An offline Android app for learning to handwrite Mandarin, Japanese, and Korean.
 | Design system | Done + implemented | `docs/05-design-system.md`, `app/src/main/kotlin/app/inkmaster/ui/theme/` |
 | Visual mockups | Done | [`design/mockups.html`](design/mockups.html) + light/dark PNGs |
 | Decisions | **Accepted 2026-12-21** | `docs/DECISIONS.md` — D1–D10 with as-built deviations |
-| Implementation | First build green | `./gradlew :app:assembleDebug` → APK; 74 app + 78 domain + 18 pipeline tests green |
+| Implementation | First build green | `./gradlew :app:assembleDebug` → APK; 75 app + 78 domain + 23 pipeline tests green |
 
 ---
 
-## Implementation status (v0.1.0, 2026-12-21)
+## Implementation status (v0.1.0, updated 2026-12-22)
 
 What runs today, all offline, no network permission:
 
 - **Core loop**: drawing canvas with ghost character (full/faint/hidden), grid, hint replay, per-stroke DTW scoring (shape, direction, start, end, position, turn), order enforcement, explainable verdicts, haptic + visual feedback.
-- **Content**: starter packs — Mandarin (3 levels, 37 characters, 20 words, 8 sentences, 1 story pending review), Japanese (kana + N5 starter), Korean (Hangul basics + TOPIK 1 starter). Stroke data from Make Me a Hanzi (Arphic license) for Hanzi; kana/jamo hand-authored.
-- **Screens**: Onboarding (with touch calibration), Home, Level detail (characters/words/sentences/stories), Character practice, Sentence practice, Story reader + writer, Progress (goal, streak, accuracy chart, heatmap, weakest characters), Settings (language, tolerance, hints, reading aids, theme, text scale, reduce motion, left-handed, assist mode, calibration, export/import, reset), Attribution.
+- **Content**: Mandarin now covers old HSK 1–4 — 4 levels (`HSK 1`–`HSK 4`), 1,072 characters, 1,210 words, 21 sentences, 2 stories (one each at `zh-hsk3`/`zh-hsk4`, pending human review); starter IDs preserved. Japanese (kana + N5 preview, 20 characters) and Korean (Hangul basics + TOPIK 1 preview, 18 characters) remain starter packs with words/sentences but no stories. Hanzi stroke data from Make Me a Hanzi / hanzi-writer-data (Arphic license); HSK 2.0 word lists from `drkameleon/complete-hsk-vocabulary` (MIT, CC-CEDICT-derived definitions under CC BY-SA 4.0); Unihan 16.0.0 readings/glosses (Unicode License v3); kana/jamo hand-authored.
+- **Screens**: Onboarding (with touch calibration), Home, Level detail (characters/words/sentences/stories; lazy lists for hundreds of rows), Character practice, Sentence practice, Story reader + writer, Progress (goal, streak, accuracy chart, heatmap, weakest characters), Settings (language, tolerance, hints, reading aids, theme, text scale, reduce motion, left-handed, assist mode, calibration, export/import, reset), Attribution.
 - **Assist mode** (accessibility): larger tolerances, smoothed input, explicit Accept tool; assisted traces count as practice but never grant mastery.
 - **Data**: per-language SQLite progress + attempt history, SharedPreferences settings, JSON export/import that never rolls progress back.
 
-Known gaps, honestly stated: the scoring golden corpus exists (20 characters × 5 synthetic variants; 98.25% accuracy, 2.19% false accepts, 0% false rejects) but is simulated from stroke medians, not recorded human traces, and on-device latency is unmeasured (G3 yellow); starter content only (G2); no device/emulator so nothing is verified on real hardware (G4/G5 on-device items); ja/ko have no stories; fonts use the system Noto fallback rather than bundled subsets.
+Known gaps, honestly stated: the scoring golden corpus exists (20 characters × 5 synthetic variants; 98.25% accuracy, 2.19% false accepts, 0% false rejects) but is simulated from stroke medians, not recorded human traces, and on-device latency is unmeasured (G3 yellow); HSK 5–6, full JLPT/TOPIK sets, ≥3 stories per advanced level, and human story review are not shipped (G2); no device/emulator so nothing is verified on real hardware (G4/G5 on-device items); ja/ko remain previews with no stories; fonts use the system Noto fallback rather than bundled subsets.
 
 Build & test (portable JDK 21 + Android SDK are already configured via `gradle.properties`/`local.properties`):
 

@@ -11,6 +11,23 @@ https://github.com/skishore/makemeahanzi/blob/master/APL/english/ARPHICPL.TXT.
 Used for: Mandarin character stroke order and shape, and for the shared Hanzi
 glyphs in the Japanese JLPT N5 preview level.
 
+Mandarin vocabulary (HSK 1-4) and character references
+-------------------------------------------------------
+Vocabulary: the HSK 2.0 word lists (old exclusive levels 1-4) from
+drkameleon/complete-hsk-vocabulary at commit 7ac65bf1a6387d35f1ade478906172a19311c7f9
+(https://github.com/drkameleon/complete-hsk-vocabulary), released under the MIT
+License and carrying the HSK word lists from clem109/hsk-vocabulary. Word pinyin
+and English glosses in that dataset are derived from CC-CEDICT
+(https://cc-cedict.org/, Creative Commons Attribution-ShareAlike 4.0
+International). The full CC BY-SA 4.0 license text ships as CC-BY-SA-4.0.txt.
+Glosses longer than 120 characters are truncated in the app assets.
+Single-character readings and glosses for characters without a hand-written entry
+come from the Unicode Unihan database, version 16.0.0
+(https://www.unicode.org/Public/16.0.0/ucd/Unihan.zip), used under the
+Unicode License v3; the full license text ships as UNICODE-LICENSE.txt. Where
+Unihan lists several readings, the first (most common) is used. The 37 characters
+in the original starter levels keep their hand-written readings and meanings.
+
 Japanese kana and Korean Hangul strokes
 ---------------------------------------
 The hiragana, katakana, jamo and composed syllable strokes in the Japanese and
@@ -18,9 +35,11 @@ Korean preview packs were hand-authored for this project as simplified practice
 approximations. They are not copied from a third-party dataset and are not
 claimed to be calligraphic reference data.
 
-Vocabulary, sentences and stories
----------------------------------
-The starter vocabulary, example sentences and the Mandarin story "小明上山"
-were written for this project as preview content. The story has NOT yet been
-reviewed by a native speaker; the app displays a pending-review note for it.
-This is a starter preview pack, not the full HSK / JLPT / TOPIK curriculum.
+Sentences and stories
+---------------------
+The Mandarin example sentences and the stories "小明上山" and "周末去公园" were
+written for this project as practice content. The stories have NOT yet been
+reviewed by a native speaker; the app displays a pending-review note for them.
+The Mandarin levels cover the full old HSK 1-4 character and word lists, while
+the sentences and stories are curated samples rather than a complete curriculum.
+The Japanese and Korean packs remain starter previews (no stories yet).

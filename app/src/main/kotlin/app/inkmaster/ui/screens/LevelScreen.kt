@@ -16,10 +16,12 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -128,216 +130,178 @@ fun LevelScreen(
             }
         )
 
-        Column(
+        LazyColumn(
             modifier = Modifier
                 .weight(1f)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp)
+                .fillMaxWidth(),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Spacer(Modifier.height(8.dp))
-            InkCard(padding = PaddingValues(16.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    ProgressRing(
-                        progress = if (characters.isEmpty()) 0f else mastered.toFloat() / characters.size,
-                        size = 66.dp,
-                        color = accent,
-                        label = "$mastered/${characters.size}",
-                        contentDescription = "$mastered of ${characters.size} characters mastered"
-                    )
-                    Spacer(Modifier.width(16.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text("Mastery", style = MaterialTheme.typography.bodyStrong, color = colors.ink)
-                        Spacer(Modifier.height(2.dp))
-                        Text(
-                            text = if (characters.isEmpty()) {
-                                "No characters in this level yet."
-                            } else {
-                                "$mastered of ${characters.size} characters mastered"
-                            },
-                            style = MaterialTheme.typography.caption,
-                            color = colors.inkSecondary
-                        )
-                        Spacer(Modifier.height(8.dp))
-                        ProgressBar(
+            item(key = "summary") {
+                InkCard(padding = PaddingValues(16.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        ProgressRing(
                             progress = if (characters.isEmpty()) 0f else mastered.toFloat() / characters.size,
+                            size = 66.dp,
                             color = accent,
-                            height = 5.dp
+                            label = "$mastered/${characters.size}",
+                            contentDescription = "$mastered of ${characters.size} characters mastered"
+                        )
+                        Spacer(Modifier.width(16.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text("Mastery", style = MaterialTheme.typography.bodyStrong, color = colors.ink)
+                            Spacer(Modifier.height(2.dp))
+                            Text(
+                                text = if (characters.isEmpty()) {
+                                    "No characters in this level yet."
+                                } else {
+                                    "$mastered of ${characters.size} characters mastered"
+                                },
+                                style = MaterialTheme.typography.caption,
+                                color = colors.inkSecondary
+                            )
+                            Spacer(Modifier.height(8.dp))
+                            ProgressBar(
+                                progress = if (characters.isEmpty()) 0f else mastered.toFloat() / characters.size,
+                                color = accent,
+                                height = 5.dp
+                            )
+                        }
+                    }
+                }
+            }
+
+            item(key = "practice") {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    PrimaryButton(
+                        text = "Practice level",
+                        onClick = { if (charIds.isNotEmpty()) onPracticeQueue(charIds, 0) },
+                        enabled = charIds.isNotEmpty(),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    if (weakest.isNotEmpty()) {
+                        SecondaryButton(
+                            text = "Practice weakest ${weakest.size}",
+                            onClick = {
+                                onPracticeQueue(weakest, 0)
+                            },
+                            modifier = Modifier.fillMaxWidth()
                         )
                     }
                 }
             }
 
-            Spacer(Modifier.height(12.dp))
-            PrimaryButton(
-                text = "Practice level",
-                onClick = { if (charIds.isNotEmpty()) onPracticeQueue(charIds, 0) },
-                enabled = charIds.isNotEmpty(),
-                modifier = Modifier.fillMaxWidth()
-            )
-            if (weakest.isNotEmpty()) {
-                Spacer(Modifier.height(8.dp))
-                SecondaryButton(
-                    text = "Practice weakest ${weakest.size}",
-                    onClick = {
-                        onPracticeQueue(weakest, 0)
-                    },
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
-
-            Spacer(Modifier.height(18.dp))
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                LevelTab.entries.forEach { item ->
-                    val count = when (item) {
-                        LevelTab.CHARACTERS -> characters.size
-                        LevelTab.WORDS -> words.size
-                        LevelTab.SENTENCES -> sentences.size
-                        LevelTab.STORIES -> stories.size
-                    }
-                    val selected = item == tab
-                    val shape = RoundedCornerShape(50)
-                    Box(
-                        modifier = Modifier
-                            .heightIn(min = 48.dp)
-                            .clip(shape)
-                            .background(if (selected) colors.accentSoft else colors.surface)
-                            .border(1.dp, if (selected) accent else colors.border, shape)
-                            .selectable(selected = selected, role = Role.Tab, onClick = { tab = item })
-                            .padding(horizontal = 14.dp, vertical = 10.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = "${item.label} $count",
-                            style = MaterialTheme.typography.label,
-                            color = if (selected) colors.onAccentSoft else colors.inkSecondary,
-                            maxLines = 1
-                        )
+            item(key = "tabs") {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    LevelTab.entries.forEach { item ->
+                        val count = when (item) {
+                            LevelTab.CHARACTERS -> characters.size
+                            LevelTab.WORDS -> words.size
+                            LevelTab.SENTENCES -> sentences.size
+                            LevelTab.STORIES -> stories.size
+                        }
+                        val selected = item == tab
+                        val shape = RoundedCornerShape(50)
+                        Box(
+                            modifier = Modifier
+                                .heightIn(min = 48.dp)
+                                .clip(shape)
+                                .background(if (selected) colors.accentSoft else colors.surface)
+                                .border(1.dp, if (selected) accent else colors.border, shape)
+                                .selectable(selected = selected, role = Role.Tab, onClick = { tab = item })
+                                .padding(horizontal = 14.dp, vertical = 10.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = "${item.label} $count",
+                                style = MaterialTheme.typography.label,
+                                color = if (selected) colors.onAccentSoft else colors.inkSecondary,
+                                maxLines = 1
+                            )
+                        }
                     }
                 }
             }
 
-            Spacer(Modifier.height(12.dp))
             when (tab) {
                 LevelTab.CHARACTERS -> {
                     if (characters.isEmpty()) {
-                        EmptyState(
-                            icon = InkIcons.Book,
-                            title = "No characters yet",
-                            message = "Characters for this level are still being prepared."
-                        )
+                        item(key = "empty") {
+                            EmptyState(
+                                icon = InkIcons.Book,
+                                title = "No characters yet",
+                                message = "Characters for this level are still being prepared."
+                            )
+                        }
                     } else {
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            characters.forEachIndexed { index, character ->
-                                CharacterRow(
-                                    character = character,
-                                    progress = progressById[character.id],
-                                    onClick = { onPracticeQueue(charIds, index) }
-                                )
-                            }
+                        itemsIndexed(characters, key = { _, character -> character.id }) { index, character ->
+                            CharacterRow(
+                                character = character,
+                                progress = progressById[character.id],
+                                onClick = { onPracticeQueue(charIds, index) }
+                            )
                         }
                     }
                 }
 
                 LevelTab.WORDS -> {
                     if (words.isEmpty()) {
-                        EmptyState(
-                            icon = InkIcons.Book,
-                            title = "No words yet",
-                            message = "Words will appear here when this level includes them."
-                        )
+                        item(key = "empty") {
+                            EmptyState(
+                                icon = InkIcons.Book,
+                                title = "No words yet",
+                                message = "Words will appear here when this level includes them."
+                            )
+                        }
                     } else {
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            words.forEach { word ->
-                                val ids = word.characterIds.filter { bundle.character(it) != null }
-                                InkCard(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    onClick = if (ids.isNotEmpty()) {
-                                        { onPracticeQueue(ids, 0) }
-                                    } else null,
-                                    padding = PaddingValues(14.dp)
-                                ) {
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Column(Modifier.weight(1f)) {
-                                            Text(word.text, style = MaterialTheme.typography.title, color = colors.ink)
-                                            if (settings.readingAids) {
-                                                Text(
-                                                    word.reading,
-                                                    style = MaterialTheme.typography.reading,
-                                                    color = colors.inkSecondary
-                                                )
-                                            }
-                                            Spacer(Modifier.height(2.dp))
-                                            Text(word.meaning, style = MaterialTheme.typography.caption, color = colors.inkMuted)
-                                            val glyphs = ids.mapNotNull { bundle.character(it)?.glyph }
-                                            if (glyphs.isNotEmpty()) {
-                                                Spacer(Modifier.height(8.dp))
-                                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                                    glyphs.forEach { glyph ->
-                                                        Box(
-                                                            modifier = Modifier
-                                                                .clip(RoundedCornerShape(Radius.xs))
-                                                                .background(colors.sunken)
-                                                                .padding(horizontal = 7.dp, vertical = 3.dp)
-                                                        ) {
-                                                            Text(
-                                                                glyph,
-                                                                style = MaterialTheme.typography.label,
-                                                                color = colors.ink
-                                                            )
-                                                        }
+                        items(words, key = { word -> word.id }) { word ->
+                            val ids = word.characterIds.filter { bundle.character(it) != null }
+                            InkCard(
+                                modifier = Modifier.fillMaxWidth(),
+                                onClick = if (ids.isNotEmpty()) {
+                                    { onPracticeQueue(ids, 0) }
+                                } else null,
+                                padding = PaddingValues(14.dp)
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Column(Modifier.weight(1f)) {
+                                        Text(word.text, style = MaterialTheme.typography.title, color = colors.ink)
+                                        if (settings.readingAids) {
+                                            Text(
+                                                word.reading,
+                                                style = MaterialTheme.typography.reading,
+                                                color = colors.inkSecondary
+                                            )
+                                        }
+                                        Spacer(Modifier.height(2.dp))
+                                        Text(word.meaning, style = MaterialTheme.typography.caption, color = colors.inkMuted)
+                                        val glyphs = ids.mapNotNull { bundle.character(it)?.glyph }
+                                        if (glyphs.isNotEmpty()) {
+                                            Spacer(Modifier.height(8.dp))
+                                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                                glyphs.forEach { glyph ->
+                                                    Box(
+                                                        modifier = Modifier
+                                                            .clip(RoundedCornerShape(Radius.xs))
+                                                            .background(colors.sunken)
+                                                            .padding(horizontal = 7.dp, vertical = 3.dp)
+                                                    ) {
+                                                        Text(
+                                                            glyph,
+                                                            style = MaterialTheme.typography.label,
+                                                            color = colors.ink
+                                                        )
                                                     }
                                                 }
                                             }
                                         }
-                                        if (ids.isNotEmpty()) {
-                                            Icon(
-                                                InkIcons.Chevron,
-                                                contentDescription = null,
-                                                tint = colors.inkMuted,
-                                                modifier = Modifier.size(18.dp)
-                                            )
-                                        }
                                     }
-                                }
-                            }
-                        }
-                    }
-                }
-
-                LevelTab.SENTENCES -> {
-                    if (sentences.isEmpty()) {
-                        EmptyState(
-                            icon = InkIcons.Book,
-                            title = "No sentences yet",
-                            message = "Sentences will appear here when this level includes them."
-                        )
-                    } else {
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            sentences.forEach { sentence ->
-                                InkCard(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    onClick = { onOpenSentence(sentence) },
-                                    padding = PaddingValues(14.dp)
-                                ) {
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Column(Modifier.weight(1f)) {
-                                            Text(sentence.text, style = MaterialTheme.typography.bodyStrong, color = colors.ink)
-                                            if (settings.readingAids) {
-                                                Text(
-                                                    sentence.reading,
-                                                    style = MaterialTheme.typography.reading,
-                                                    color = colors.inkSecondary
-                                                )
-                                            }
-                                            Spacer(Modifier.height(2.dp))
-                                            Text(sentence.translation, style = MaterialTheme.typography.caption, color = colors.inkMuted)
-                                        }
-                                        Spacer(Modifier.width(8.dp))
+                                    if (ids.isNotEmpty()) {
                                         Icon(
                                             InkIcons.Chevron,
                                             contentDescription = null,
@@ -351,51 +315,94 @@ fun LevelScreen(
                     }
                 }
 
+                LevelTab.SENTENCES -> {
+                    if (sentences.isEmpty()) {
+                        item(key = "empty") {
+                            EmptyState(
+                                icon = InkIcons.Book,
+                                title = "No sentences yet",
+                                message = "Sentences will appear here when this level includes them."
+                            )
+                        }
+                    } else {
+                        items(sentences, key = { sentence -> sentence.id }) { sentence ->
+                            InkCard(
+                                modifier = Modifier.fillMaxWidth(),
+                                onClick = { onOpenSentence(sentence) },
+                                padding = PaddingValues(14.dp)
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Column(Modifier.weight(1f)) {
+                                        Text(sentence.text, style = MaterialTheme.typography.bodyStrong, color = colors.ink)
+                                        if (settings.readingAids) {
+                                            Text(
+                                                sentence.reading,
+                                                style = MaterialTheme.typography.reading,
+                                                color = colors.inkSecondary
+                                            )
+                                        }
+                                        Spacer(Modifier.height(2.dp))
+                                        Text(sentence.translation, style = MaterialTheme.typography.caption, color = colors.inkMuted)
+                                    }
+                                    Spacer(Modifier.width(8.dp))
+                                    Icon(
+                                        InkIcons.Chevron,
+                                        contentDescription = null,
+                                        tint = colors.inkMuted,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
                 LevelTab.STORIES -> {
                     if (stories.isEmpty()) {
-                        EmptyState(
-                            icon = InkIcons.Book,
-                            title = "No stories yet",
-                            message = if (level.isAdvanced) {
-                                "Stories for this level are still being prepared."
-                            } else {
-                                "Stories start at advanced levels."
-                            }
-                        )
+                        item(key = "empty") {
+                            EmptyState(
+                                icon = InkIcons.Book,
+                                title = "No stories yet",
+                                message = if (level.isAdvanced) {
+                                    "Stories for this level are still being prepared."
+                                } else {
+                                    "Stories start at advanced levels."
+                                }
+                            )
+                        }
                     } else {
-                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            stories.forEach { story ->
-                                InkCard(modifier = Modifier.fillMaxWidth(), padding = PaddingValues(14.dp)) {
-                                    Text(story.title, style = MaterialTheme.typography.title, color = colors.ink)
-                                    if (settings.readingAids) {
-                                        Text(story.titleReading, style = MaterialTheme.typography.reading, color = colors.inkSecondary)
-                                    }
-                                    Spacer(Modifier.height(4.dp))
-                                    Text(
-                                        text = "${story.paragraphs.size} paragraphs · ${story.characterIds.size} characters",
-                                        style = MaterialTheme.typography.caption,
-                                        color = colors.inkMuted
+                        items(stories, key = { story -> story.id }) { story ->
+                            InkCard(modifier = Modifier.fillMaxWidth(), padding = PaddingValues(14.dp)) {
+                                Text(story.title, style = MaterialTheme.typography.title, color = colors.ink)
+                                if (settings.readingAids) {
+                                    Text(story.titleReading, style = MaterialTheme.typography.reading, color = colors.inkSecondary)
+                                }
+                                Spacer(Modifier.height(4.dp))
+                                Text(
+                                    text = "${story.paragraphs.size} paragraphs · ${story.characterIds.size} characters",
+                                    style = MaterialTheme.typography.caption,
+                                    color = colors.inkMuted
+                                )
+                                Spacer(Modifier.height(12.dp))
+                                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    SecondaryButton(
+                                        text = "Read",
+                                        onClick = { onOpenStoryReader(story) },
+                                        modifier = Modifier.weight(1f)
                                     )
-                                    Spacer(Modifier.height(12.dp))
-                                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                        SecondaryButton(
-                                            text = "Read",
-                                            onClick = { onOpenStoryReader(story) },
-                                            modifier = Modifier.weight(1f)
-                                        )
-                                        PrimaryButton(
-                                            text = "Write",
-                                            onClick = { onOpenStoryWriter(story) },
-                                            modifier = Modifier.weight(1f)
-                                        )
-                                    }
+                                    PrimaryButton(
+                                        text = "Write",
+                                        onClick = { onOpenStoryWriter(story) },
+                                        modifier = Modifier.weight(1f)
+                                    )
                                 }
                             }
                         }
                     }
                 }
             }
-            Spacer(Modifier.height(28.dp))
+
+            item(key = "bottom-space") { Spacer(Modifier.height(20.dp)) }
         }
     }
 }
