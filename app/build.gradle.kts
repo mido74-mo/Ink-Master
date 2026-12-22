@@ -44,6 +44,17 @@ kotlin {
     }
 }
 
+tasks.withType<Test>().configureEach {
+    // Unit tests read shipped content assets and the golden corpus through relative
+    // paths; declare them as inputs so changing content re-runs the tests.
+    inputs.dir("src/main/assets")
+        .withPropertyName("shippedAssets")
+        .withPathSensitivity(org.gradle.api.tasks.PathSensitivity.RELATIVE)
+    inputs.dir(rootProject.file("tools/fixtures"))
+        .withPropertyName("goldenFixtures")
+        .withPathSensitivity(org.gradle.api.tasks.PathSensitivity.RELATIVE)
+}
+
 dependencies {
     implementation(project(":domain"))
     implementation(libs.androidx.core.ktx)

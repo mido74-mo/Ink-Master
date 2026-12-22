@@ -14,11 +14,14 @@ data class ScoringConfig(
     val weightPosition: Float = 0.10f,
     val weightTurn: Float = 0.10f,
     val passThreshold: Float = 72f,
-    val shapeSigma: Float = 0.10f,
-    val endpointSigma: Float = 0.12f,
+    // Sigmas were tuned against the synthetic golden corpus (Task 10); see
+    // docs/04-quality-gates.md. The old 0.10/0.12 values accepted offset and
+    // wrong-shape traces.
+    val shapeSigma: Float = 0.05f,
+    val endpointSigma: Float = 0.07f,
     val directionSigma: Float = 0.6f,
-    val positionSigma: Float = 0.12f,
-    val turnSigma: Float = 0.6f,
+    val positionSigma: Float = 0.07f,
+    val turnSigma: Float = 0.45f,
     val masteryThreshold: Float = 85f,
     val masteryStreak: Int = 3
 ) {
@@ -52,11 +55,11 @@ data class ScoringConfig(
         )
         Tolerance.STRICT -> normal().copy(
             passThreshold = 80f,
-            shapeSigma = 0.085f,
-            endpointSigma = 0.10f,
-            positionSigma = 0.10f,
+            shapeSigma = 0.042f,
+            endpointSigma = 0.058f,
+            positionSigma = 0.058f,
             directionSigma = 0.50f,
-            turnSigma = 0.50f
+            turnSigma = 0.375f
         )
     }
 

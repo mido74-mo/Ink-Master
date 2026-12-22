@@ -16,7 +16,7 @@ An offline Android app for learning to handwrite Mandarin, Japanese, and Korean.
 | Design system | Done + implemented | `docs/05-design-system.md`, `app/src/main/kotlin/app/inkmaster/ui/theme/` |
 | Visual mockups | Done | [`design/mockups.html`](design/mockups.html) + light/dark PNGs |
 | Decisions | **Accepted 2026-12-21** | `docs/DECISIONS.md` — D1–D10 with as-built deviations |
-| Implementation | First build green | `./gradlew :app:assembleDebug` → APK; 71 app + 78 domain + 16 pipeline tests green |
+| Implementation | First build green | `./gradlew :app:assembleDebug` → APK; 74 app + 78 domain + 18 pipeline tests green |
 
 ---
 
@@ -30,7 +30,7 @@ What runs today, all offline, no network permission:
 - **Assist mode** (accessibility): larger tolerances, smoothed input, explicit Accept tool; assisted traces count as practice but never grant mastery.
 - **Data**: per-language SQLite progress + attempt history, SharedPreferences settings, JSON export/import that never rolls progress back.
 
-Known gaps, honestly stated: no scoring golden corpus yet (G3 yellow), starter content only (G2), no device/emulator so nothing is verified on real hardware (G4/G5 on-device items), ja/ko have no stories, fonts use the system Noto fallback rather than bundled subsets.
+Known gaps, honestly stated: the scoring golden corpus exists (20 characters × 5 synthetic variants; 98.25% accuracy, 2.19% false accepts, 0% false rejects) but is simulated from stroke medians, not recorded human traces, and on-device latency is unmeasured (G3 yellow); starter content only (G2); no device/emulator so nothing is verified on real hardware (G4/G5 on-device items); ja/ko have no stories; fonts use the system Noto fallback rather than bundled subsets.
 
 Build & test (portable JDK 21 + Android SDK are already configured via `gradle.properties`/`local.properties`):
 

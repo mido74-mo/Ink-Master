@@ -41,10 +41,10 @@
 | Check | Pass condition | How |
 |---|---|---|
 | Clean build | `assembleDebug` from clean checkout | Verified: `./gradlew :app:assembleDebug` → BUILD SUCCESSFUL (APK ~12 MB) |
-| Domain purity | no `android.*` imports in `:domain` | `ArchitectureTest` (green, 71 app tests total) |
+| Domain purity | no `android.*` imports in `:domain` | `ArchitectureTest` (green, 74 app tests total) |
 | No network | `INTERNET` absent from merged manifest | `ArchitectureTest` + merged manifest inspected: only the tool-generated `DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`, no `INTERNET`/`ACCESS_NETWORK_STATE` |
 | No hard-coded colors | zero color literals outside `ui/theme` | `ArchitectureTest.raw colors are defined only in Palette kt` (green) |
-| Reproducible content | pipeline succeeds with pinned inputs | `python3 -m unittest discover -s tools/pipeline/tests` → 16 tests OK |
+| Reproducible content | pipeline succeeds with pinned inputs | `python3 -m unittest discover -s tools/pipeline/tests` → 18 tests OK (includes golden-fixture freshness/schema) |
 
 **Status now: GREEN** — all checks above shown green on 2026-12-21.
 
@@ -83,9 +83,19 @@
 | Order | wrong-order stroke never advances the index |
 | Character score | equals weighted mean; matches manual calculation on 20 cases |
 
-**Status now: YELLOW** — the engine is implemented and unit-tested (`PracticeEngineTest`, `StrokeClassifierTest`, `DtwTest`, `CharacterScorerTest`, `ScoreStrokeTest`, `PathGeometryTest`): deterministic DTW scoring, order enforcement (wrong order never advances), and every rejection carries a reason + hint. **The golden corpus (Task 10: 20 characters × 5 variants with ≥95% accuracy targets) has not been built**, so accuracy/false-accept/false-reject targets are unmeasured. Per-stroke latency runs on the UI thread but is a small fixed-cost computation (32-point resample, window-4 DTW).
+**Status now: YELLOW** — the engine is implemented and unit-tested (`PracticeEngineTest`, `StrokeClassifierTest`, `DtwTest`, `CharacterScorerTest`, `ScoreStrokeTest`, `PathGeometryTest`): deterministic DTW scoring, order enforcement (wrong order never advances), and every rejection carries a reason + hint. **Task 10 golden corpus is in place** (`tools/fixtures/characters/`, 20 characters × 5 variants = 400 stroke comparisons, generated deterministically by `tools/fixtures/generate_golden.py`; `ScoringGoldenTest` is the gate):
 
-**This gate is the product.** The corpus remains the top priority before any real use.
+| Variant | Accepted | Rejected |
+|---|---|---|
+| correct | 80 | 0 |
+| reversed | 0 | 80 |
+| offset | 0 | 80 |
+| wrong_start | 2 | 78 |
+| wrong_shape | 5 | 75 |
+
+Accuracy **0.9825** (≥ 0.95), false-accept **0.0219** (≤ 0.05), false-reject **0.0000** (≤ 0.10); all rejections carry a reason and hint (reasons: wrong-direction 80, wrong-position 148, wrong-start 70, wrong-shape 15); deterministic across 100 repeated runs. Tuning was limited to `ScoringConfig`: NORMAL `shapeSigma` 0.10 → 0.05, `endpointSigma`/`positionSigma` 0.12 → 0.07, `turnSigma` 0.6 → 0.45, `passThreshold` stays 72; FORGIVING/STRICT presets still bracket NORMAL. **Caveats:** the corpus is *synthetic* (simulated human-like perturbations of the shipped medians; no device existed to record real traces) — it is a regression baseline, not a substitute for recorded handwriting. Per-stroke latency on device (≤ 5 ms budget) and device-level calibration remain unmeasured.
+
+**This gate is the product.** Real recorded traces should be added as extra variants (never replacing the synthetic baseline) as soon as a device is available.
 
 ---
 
@@ -188,7 +198,7 @@
 
 | PRD DoD clause | Evidence required | Current status |
 |---|---|---|
-| All target characters render and score correctly | G2 + G3 reports | **Partially met** — shipped starter characters score via a tested engine; full target sets not shipped; golden corpus absent |
+| All target characters render and score correctly | G2 + G3 reports | **Partially met** — shipped starter characters score via a tested engine; the synthetic golden corpus meets the accuracy/false-accept/false-reject targets; full target sets not shipped and recorded human traces are still absent |
 | Works in airplane mode with no internet permission | G6 | **Met statically** — manifest + code grep evidence; on-device recording pending |
 | Progress survives close/reopen | G7 | **Met by design + unit tests**; on-device rehearsal pending |
 | Each level has characters, words, sentences | G2 | **Partially met** — every shipped level has characters; words/sentences vary by level; ja-kana has none by design |
@@ -196,7 +206,7 @@
 | Stories pass human spot-check | signed QA sheet | **Not met** — story is labeled pending review in-app |
 | Same checks for Japanese and Korean | G8 | **Partially met** — same code paths, starter content only |
 
-As of 2026-12-21 the first runnable build exists (v0.1.0): 71 app unit tests, 78 domain unit tests, 16 pipeline tests, all green; `assembleDebug` green. The remaining gaps are the scoring golden corpus (G3), full-scale content (G2), and every on-device check (G4/G5/G6/G7/G9) — all blocked on content authoring and the absence of a device or emulator.
+As of 2026-12-22 the first runnable build exists (v0.1.0): 74 app unit tests, 78 domain unit tests, 18 pipeline tests, all green; `assembleDebug` green. Task 10's synthetic golden corpus (20 characters × 5 variants) is in place and meets the accuracy / false-accept / false-reject targets (G3 corpus gates green, with synthetic-corpus and on-device caveats). The remaining gaps are full-scale content (G2), recorded human traces and on-device scoring latency (G3), and every on-device check (G4/G5/G6/G7/G9) — blocked on content authoring and the absence of a device or emulator.
 
 ---
 

@@ -179,5 +179,46 @@ class ShippedAssetsTests(unittest.TestCase):
         self.assertIn("hanzi-writer-data", text)
 
 
+class GoldenFixturesTests(unittest.TestCase):
+    fixtures = Path(__file__).resolve().parents[2] / "fixtures"
+    characters = fixtures / "characters"
+
+    @classmethod
+    def setUpClass(cls):
+        import importlib.util
+
+        spec = importlib.util.spec_from_file_location("generate_golden", cls.fixtures / "generate_golden.py")
+        cls.generator = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(cls.generator)
+        bundle = json.loads((build_content.DEFAULT_OUT / "content" / "zh.json").read_text(encoding="utf-8"))
+        cls.by_id = {c["id"]: c for c in bundle["characters"]}
+
+    def test_committed_fixtures_are_current(self):
+        self.assertEqual(self.generator.main(["--check"]), 0)
+
+    def test_fixture_schema_and_variants(self):
+        files = sorted(self.characters.glob("*.json"))
+        self.assertEqual(len(files), 20)
+        for path in files:
+            data = json.loads(path.read_text(encoding="utf-8"))
+            self.assertEqual(data["schemaVersion"], 1)
+            self.assertIn("not a recorded trace", data["note"])
+            character = self.by_id[data["characterId"]]
+            self.assertEqual(data["glyph"], character["glyph"])
+            expected = [[[round(float(x), 5), round(float(y), 5)] for x, y in s["points"]] for s in character["strokes"]]
+            self.assertEqual(data["expected"], expected)
+            kinds = [v["kind"] for v in data["variants"]]
+            self.assertEqual(kinds, ["correct", "reversed", "offset", "wrong_start", "wrong_shape"])
+            for variant in data["variants"]:
+                self.assertEqual(len(variant["strokes"]), len(expected))
+                for stroke in variant["strokes"]:
+                    self.assertGreaterEqual(len(stroke), 2)
+                    for x, y in stroke:
+                        self.assertGreaterEqual(x, 0.0)
+                        self.assertLessEqual(x, 1.0)
+                        self.assertGreaterEqual(y, 0.0)
+                        self.assertLessEqual(y, 1.0)
+
+
 if __name__ == "__main__":
     unittest.main()
