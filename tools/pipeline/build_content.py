@@ -4,16 +4,21 @@ Usage (from the repository root):
 
     python3 tools/pipeline/build_content.py
 
-Outputs:
+Outputs (compact JSON):
     app/src/main/assets/content/zh.json
     app/src/main/assets/content/ja.json
     app/src/main/assets/content/ko.json
     app/src/main/assets/ATTRIBUTION.txt
 
-Hanzi stroke medians are downloaded from hanzi-writer-data@2.0.1 (Make Me a Hanzi,
-Arphic Public License) and cached under tools/pipeline/data/raw/hanzi/. Kana and
-Hangul preview strokes are original approximations in manual_data.py and are
-labelled as such in the attribution file.
+Mandarin Hanzi stroke medians come from hanzi-writer-data@2.0.1 (Make Me a Hanzi,
+Arphic Public License) and are cached under tools/pipeline/data/raw/hanzi/.
+Mandarin vocabulary/readings come from the pinned old HSK 1-6 lists and Unihan.
+Japanese vocabulary, kanji metadata and example sentences come from pinned
+OpenJLPT data, and all Japanese strokes come from the pinned KanjiVG release.
+Korean vocabulary and examples come from the pinned PZDA source (NIKL list under
+KOGL Type 1), with hand-authored jamo/syllable strokes and algorithmic
+romanisation from manual_data.py. Every source cache lives under
+tools/pipeline/data/raw/ so the build runs offline once the cache is warm.
 """
 
 from __future__ import annotations
@@ -29,7 +34,20 @@ from typing import Any, Callable, Sequence
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from manual_data import JAMO, KANA, compose_cv  # noqa: E402
+import authored_ja  # noqa: E402
+import authored_ko  # noqa: E402
+import authored_zh  # noqa: E402
+import ja_sources  # noqa: E402
+import ko_sources  # noqa: E402
+from manual_data import (  # noqa: E402
+    HANGUL_CONSONANTS,
+    HANGUL_VOWELS,
+    JAMO,
+    KANA,
+    compose_cv,
+    compose_syllable,
+    romanize_hangul,
+)
 from normalize import PipelineError, normalize_hanzi_medians, validate_bundle  # noqa: E402
 import zh_sources  # noqa: E402
 
@@ -44,55 +62,112 @@ ZH_LEVELS = (
     ("zh-hsk2", 2, "HSK 2", 1, False),
     ("zh-hsk3", 3, "HSK 3", 2, True),
     ("zh-hsk4", 4, "HSK 4", 3, True),
+    ("zh-hsk5", 5, "HSK 5", 4, True),
+    ("zh-hsk6", 6, "HSK 6", 5, True),
 )
 MEANING_LIMIT = 120
+
+JA_LEVELS = (
+    ("ja-kana", "Hiragana & Katakana", 0, False),
+    ("ja-n5", "JLPT N5", 1, False),
+    ("ja-n4", "JLPT N4", 2, False),
+    ("ja-n3", "JLPT N3", 3, True),
+    ("ja-n2", "JLPT N2", 4, True),
+    ("ja-n1", "JLPT N1", 5, True),
+)
+JLPT_TO_LEVEL = {level: f"ja-{level}" for level in ja_sources.JLPT_LEVELS}
+
+KO_LEVELS = (
+    ("ko-hangul", "Hangul basics", 0, False),
+    ("ko-topik12", "TOPIK 1-2", 1, False),
+    ("ko-topik34", "TOPIK 3-4", 2, True),
+    ("ko-topik56", "TOPIK 5-6", 3, True),
+)
+KO_LEVEL_IDS = tuple(level_id for level_id, _name, _order, _advanced in KO_LEVELS)
+KO_ORDER = {level_id: order for level_id, _name, order, _advanced in KO_LEVELS}
 
 ATTRIBUTION = """\
 Ink Master — Content Attribution
 ================================
 
-Chinese character stroke medians
-------------------------------
+Mandarin (zh) character stroke medians
+--------------------------------------
 Source: hanzi-writer-data {version} (https://github.com/chanind/hanzi-writer-data),
 derived from Make Me a Hanzi (https://github.com/skishore/makemeahanzi).
 License: Arphic Public License. The full license text ships in the app assets as
 ARPHICPL.TXT, and a copy is kept upstream at
 https://github.com/skishore/makemeahanzi/blob/master/APL/english/ARPHICPL.TXT.
-Used for: Mandarin character stroke order and shape, and for the shared Hanzi
-glyphs in the Japanese JLPT N5 preview level.
+Used for: Mandarin character stroke order and shape only. Japanese and Korean
+packs do not reuse Mandarin stroke data.
 
-Mandarin vocabulary (HSK 1-4) and character references
--------------------------------------------------------
-Vocabulary: the HSK 2.0 word lists (old exclusive levels 1-4) from
+Mandarin vocabulary (HSK 1-6) and character references
+------------------------------------------------------
+Vocabulary: the HSK word lists (old exclusive levels 1-6) from
 drkameleon/complete-hsk-vocabulary at commit {hsk_commit}
-(https://github.com/drkameleon/complete-hsk-vocabulary), released under the MIT
-License and carrying the HSK word lists from clem109/hsk-vocabulary. Word pinyin
-and English glosses in that dataset are derived from CC-CEDICT
-(https://cc-cedict.org/, Creative Commons Attribution-ShareAlike 4.0
-International). The full CC BY-SA 4.0 license text ships as CC-BY-SA-4.0.txt.
-Glosses longer than {meaning_limit} characters are truncated in the app assets.
-Single-character readings and glosses for characters without a hand-written entry
-come from the Unicode Unihan database, version {unihan_version}
+(https://github.com/drkameleon/complete-hsk-vocabulary), released under the MIT License and carrying
+word lists from clem109/hsk-vocabulary. Word pinyin and English glosses in that
+dataset are derived from CC-CEDICT (https://cc-cedict.org/, Creative Commons
+Attribution-ShareAlike 4.0 International). The full CC BY-SA 4.0 license text ships
+as CC-BY-SA-4.0.txt. Glosses longer than {meaning_limit} characters are truncated
+in the app assets. Single-character readings and glosses for characters without a
+hand-written entry come from the Unicode Unihan database, version {unihan_version}
 (https://www.unicode.org/Public/{unihan_version}/ucd/Unihan.zip), used under the
 Unicode License v3; the full license text ships as UNICODE-LICENSE.txt. Where
-Unihan lists several readings, the first (most common) is used. The 37 characters
-in the original starter levels keep their hand-written readings and meanings.
+Unihan lists several readings, the first (most common) is used. The original
+starter characters keep their hand-written readings and meanings. Mandarin
+sentences and advanced-level stories were written for this project as practice
+content; stories are flagged unreviewed until a human teacher signs off.
 
-Japanese kana and Korean Hangul strokes
----------------------------------------
-The hiragana, katakana, jamo and composed syllable strokes in the Japanese and
-Korean preview packs were hand-authored for this project as simplified practice
-approximations. They are not copied from a third-party dataset and are not
-claimed to be calligraphic reference data.
+Japanese (ja) kana, kanji, vocabulary and sentences
+---------------------------------------------------
+Vocabulary, kanji metadata and example sentences: OpenJLPT
+(https://github.com/evanclan/OpenJLPT) at commit {openjlpt_commit}, released under
+CC BY-SA 4.0. OpenJLPT incorporates Jonathan Waller's JLPT lists (CC BY),
+JMdict/KANJIDIC2 (Electronic Dictionary Research and Development Group, CC BY-SA
+4.0) and Tatoeba example sentences (CC BY 2.0 FR; each sentence keeps its
+tatoeba_id, viewable at https://tatoeba.org/sentences/show/<tatoeba_id>). JLPT
+levels are unofficial community lists, not official JLPT classifications. The full
+CC BY-SA 4.0 license text ships as CC-BY-SA-4.0.txt and the upstream notice ships
+as OPENJLPT-NOTICE.txt. Example furigana readings are converted from OpenJLPT
+furigana markup into kana offline at build time.
+Strokes: KanjiVG release {kanjivg_version} (https://github.com/KanjiVG/kanjivg),
+CC BY-SA 3.0 (Copyright Ulrich Apel and contributors); the full license text ships
+as CC-BY-SA-3.0.txt. All Japanese kana and kanji, including the original starter
+characters, use KanjiVG strokes. Kanji that appear in OpenJLPT vocabulary or
+examples but are not on the JLPT kanji lists take their readings and glosses from
+Unihan {unihan_version}; those Unihan readings are romanised in the source and are
+shown lowercase as romanised on/kun aids.
+The kana-level words and sentences and the nine advanced-level stories were written
+for this project as practice content. Stories use only kana and kanji introduced
+at the current or earlier levels and are flagged unreviewed until a human teacher
+signs off.
 
-Sentences and stories
----------------------
-The Mandarin example sentences and the stories "小明上山" and "周末去公园" were
-written for this project as practice content. The stories have NOT yet been
-reviewed by a native speaker; the app displays a pending-review note for them.
-The Mandarin levels cover the full old HSK 1-4 character and word lists, while
-the sentences and stories are curated samples rather than a complete curriculum.
-The Japanese and Korean packs remain starter previews (no stories yet).
+Korean (ko) Hangul and TOPIK content
+------------------------------------
+Vocabulary and example sentences: PZDA (https://github.com/munhkuu/pzda) at commit
+{pzda_commit}. PZDA's code and own writing are released under the MIT License
+(Copyright (c) 2026 Undarmaa Munkhtulkhuur); its vocabulary list derives from the
+National Institute of Korean Language (NIKL) "한국어 학습용 어휘 목록" (2003)
+under the Korea Open Government License (KOGL) Type 1. PZDA's LICENSE ships as
+PZDA-LICENSE.txt and its CREDITS.md as PZDA-CREDITS.md. PZDA course labels 12/34/56
+are mapped here to ko-topik12/ko-topik34/ko-topik56; the TOPIK 1-2/3-4/5-6 names
+are estimates based on the NIKL grade bands, not official TOPIK classifications.
+Hangul strokes: the 40 modern jamo templates and every composed syllable stroke in
+this pack were hand-authored for this project in tools/pipeline/manual_data.py as
+simplified practice approximations. They are not copied from a third-party
+dataset and are not calligraphic reference data. Readings are an algorithmic
+Revised Romanization-style letter transcription without pronunciation-change
+rules; they are labelled as romanisation and are not a pronunciation dictionary.
+The kana-level sentence starters and the six advanced-level Korean stories were
+written for this project; stories are flagged unreviewed until a human teacher
+signs off.
+
+Licence texts shipped with the app
+----------------------------------
+ARPHICPL.TXT (Arphic Public License), CC-BY-SA-4.0.txt (CC BY-SA 4.0),
+CC-BY-SA-3.0.txt (CC BY-SA 3.0), UNICODE-LICENSE.txt (Unicode License v3),
+OPENJLPT-NOTICE.txt (OpenJLPT/MIT/EDRDG/Tatoeba notice), PZDA-LICENSE.txt (MIT) and
+PZDA-CREDITS.md (NIKL/KOGL Type 1 credit statement).
 """
 
 # ---------------------------------------------------------------------------
@@ -168,7 +243,7 @@ ZH_WORDS = [
     ("zh-w-kanchu", "zh-hsk3", "看出", "kàn chū", "to see, to make out"),
 ]
 
-ZH_SENTENCES = [
+ZH_SENTENCES_BASE = [
     ("zh-s-riyue", "zh-hsk1", "日月山水。", "rì yuè shān shuǐ.", "Sun, moon, mountains, water."),
     ("zh-s-shanren", "zh-hsk1", "一人，二人，三人。", "yī rén, èr rén, sān rén.", "One person, two people, three people."),
     ("zh-s-nihaoma", "zh-hsk1", "你好吗？", "nǐ hǎo ma?", "How are you?"),
@@ -192,7 +267,7 @@ ZH_SENTENCES = [
     ("zh-s-dianying", "zh-hsk4", "这个周末我打算和朋友去看电影。", "zhè ge zhōu mò wǒ dǎ suàn hé péng you qù kàn diàn yǐng.", "This weekend I plan to go to the movies with friends."),
 ]
 
-ZH_STORIES = [
+ZH_STORIES_BASE = [
     {
         "id": "zh-st-xiaoming",
         "levelId": "zh-hsk3",
@@ -250,113 +325,43 @@ ZH_STORIES = [
     },
 ]
 
-# ---------------------------------------------------------------------------
-# Japanese (ja) preview
-# ---------------------------------------------------------------------------
-
-JA_KANA = [
-    ("a-h", "あ", "a", "hiragana a"),
-    ("i-h", "い", "i", "hiragana i"),
-    ("u-h", "う", "u", "hiragana u"),
-    ("e-h", "え", "e", "hiragana e"),
-    ("o-h", "お", "o", "hiragana o"),
-    ("a-k", "ア", "a", "katakana a"),
-    ("i-k", "イ", "i", "katakana i"),
-    ("u-k", "ウ", "u", "katakana u"),
-    ("e-k", "エ", "e", "katakana e"),
-    ("o-k", "オ", "o", "katakana o"),
-]
-
-JA_N5 = [
-    ("ichi", "一", "いち · ichi", "one"),
-    ("ni", "二", "に · ni", "two"),
-    ("san", "三", "さん · san", "three"),
-    ("nichi", "日", "にち · nichi", "sun, day"),
-    ("tsuki", "月", "つき · tsuki", "moon"),
-    ("yama", "山", "やま · yama", "mountain"),
-    ("kawa", "川", "かわ · kawa", "river"),
-    ("kuchi", "口", "くち · kuchi", "mouth"),
-    ("hito", "人", "ひと · hito", "person"),
-    ("dai", "大", "だい · dai", "big"),
-]
-
-JA_WORDS = [
-    ("ja-w-ichinichi", "ja-n5", "一日", "いちにち · ichinichi", "one day"),
-    ("ja-w-otona", "ja-n5", "大人", "おとな · otona", "adult"),
-    ("ja-w-yamakawa", "ja-n5", "山川", "やまかわ · yamakawa", "mountains and rivers"),
-    ("ja-w-sannin", "ja-n5", "三人", "さんにん · sannin", "three people"),
-]
-
-JA_SENTENCES = [
-    ("ja-s-people", "ja-n5", "一人、二人、三人。", "ひとり、ふたり、さんにん。 · hitori, futari, sannin.", "One person, two people, three people."),
-    ("ja-s-nature", "ja-n5", "山、川、口、人。", "やま、かわ、くち、ひと。 · yama, kawa, kuchi, hito.", "Mountain, river, mouth, person."),
-]
+ZH_SENTENCES = [*ZH_SENTENCES_BASE, *authored_zh.NEW_ZH_SENTENCES]
+ZH_STORIES = [*ZH_STORIES_BASE, *authored_zh.NEW_ZH_STORIES]
 
 # ---------------------------------------------------------------------------
-# Korean (ko) preview
+# Japanese (ja) and Korean (ko) curated content (see authored_*.py)
 # ---------------------------------------------------------------------------
 
-KO_HANGUL = [
-    ("giyeok", "ㄱ", "g/k", "giyeok consonant"),
-    ("nieun", "ㄴ", "n", "nieun consonant"),
-    ("digeut", "ㄷ", "d/t", "digeut consonant"),
-    ("rieul", "ㄹ", "r/l", "rieul consonant"),
-    ("mieum", "ㅁ", "m", "mieum consonant"),
-    ("ieung", "ㅇ", "ng / silent", "ieung consonant"),
-    ("ga", "가", "ga", "ga syllable"),
-    ("na", "나", "na", "na syllable"),
-    ("da", "다", "da", "da syllable"),
-    ("ra", "라", "ra", "ra syllable"),
-    ("ma", "마", "ma", "ma syllable"),
-    ("a", "아", "a", "a syllable"),
-]
+JA_KANA = authored_ja.JA_KANA
+JA_KANA_WORDS = authored_ja.JA_KANA_WORDS
+JA_WORDS = authored_ja.JA_WORDS
+JA_KANA_SENTENCES = authored_ja.JA_KANA_SENTENCES
+JA_SENTENCES = authored_ja.JA_SENTENCES
+JA_N5 = authored_ja.JA_N5
+JA_STORIES = authored_ja.JA_STORIES
 
-KO_TOPIK1 = [
-    ("ba", "바", "ba", "ba syllable"),
-    ("sa", "사", "sa", "sa syllable"),
-    ("ja", "자", "ja", "ja syllable"),
-    ("ha", "하", "ha", "ha syllable"),
-    ("gi", "기", "gi", "gi syllable"),
-    ("i", "이", "i", "i syllable"),
-]
+KO_HANGUL = authored_ko.KO_HANGUL
+KO_TOPIK12 = authored_ko.KO_TOPIK12
+KO_WORDS = authored_ko.KO_WORDS
+KO_SENTENCES = authored_ko.KO_SENTENCES
+KO_STORIES = authored_ko.KO_STORIES
+JAMO_METADATA = authored_ko.JAMO_METADATA
 
-KO_WORDS = [
-    ("ko-w-nara", "ko-hangul", "나라", "nara", "country"),
-    ("ko-w-ama", "ko-hangul", "아마", "ama", "maybe"),
-    ("ko-w-gana", "ko-hangul", "가나", "gana", "Ghana"),
-    ("ko-w-bada", "ko-topik1", "바다", "bada", "sea"),
-    ("ko-w-saja", "ko-topik1", "사자", "saja", "lion"),
-    ("ko-w-agi", "ko-topik1", "아기", "agi", "baby"),
-]
-
-KO_SENTENCES = [
-    ("ko-s-nara", "ko-hangul", "나라。", "nara.", "Country."),
-    ("ko-s-ama", "ko-hangul", "아마.", "ama.", "Maybe."),
-    ("ko-s-gana", "ko-hangul", "가나.", "gana.", "Ghana."),
-    ("ko-s-bada", "ko-topik1", "바다。", "bada.", "Sea."),
-    ("ko-s-saja", "ko-topik1", "사자。", "saja.", "Lion."),
-    ("ko-s-agi", "ko-topik1", "아기。", "agi.", "Baby."),
-]
-
-# Syllables whose strokes are composed from jamo templates.
+# Kept for backwards compatibility with earlier starter tests: the twelve
+# hand-composed starter syllables and their consonant/vowel pairs.
 KO_COMPOSED = {
-    "가": ("ㄱ", "ㅏ"),
-    "나": ("ㄴ", "ㅏ"),
-    "다": ("ㄷ", "ㅏ"),
-    "라": ("ㄹ", "ㅏ"),
-    "마": ("ㅁ", "ㅏ"),
-    "아": ("ㅇ", "ㅏ"),
-    "바": ("ㅂ", "ㅏ"),
-    "사": ("ㅅ", "ㅏ"),
-    "자": ("ㅈ", "ㅏ"),
-    "하": ("ㅎ", "ㅏ"),
-    "기": ("ㄱ", "ㅣ"),
-    "이": ("ㅇ", "ㅣ"),
+    glyph: (consonant, vowel)
+    for glyph, (consonant, vowel) in {
+        "가": ("ㄱ", "ㅏ"), "나": ("ㄴ", "ㅏ"), "다": ("ㄷ", "ㅏ"),
+        "라": ("ㄹ", "ㅏ"), "마": ("ㅁ", "ㅏ"), "아": ("ㅇ", "ㅏ"),
+        "바": ("ㅂ", "ㅏ"), "사": ("ㅅ", "ㅏ"), "자": ("ㅈ", "ㅏ"),
+        "하": ("ㅎ", "ㅏ"), "기": ("ㄱ", "ㅣ"), "이": ("ㅇ", "ㅣ"),
+    }.items()
 }
 
 
 # ---------------------------------------------------------------------------
-# Sourcing & assembly
+# Sourcing & assembly helpers
 # ---------------------------------------------------------------------------
 
 def fetch_hanzi_medians(glyph: str, cache_dir: Path, *, retries: int = 3) -> list[list[list[float]]]:
@@ -372,7 +377,7 @@ def fetch_hanzi_medians(glyph: str, cache_dir: Path, *, retries: int = 3) -> lis
         data = None
         for attempt in range(retries):
             try:
-                req = urllib.request.Request(url, headers={"User-Agent": "ink-master-content-pipeline/1.0"})
+                req = urllib.request.Request(url, headers={"User-Agent": "ink-master-content-pipeline/2.0"})
                 with urllib.request.urlopen(req, timeout=30) as resp:
                     raw = resp.read().decode("utf-8")
                 data = json.loads(raw)
@@ -398,15 +403,56 @@ def _strokes_json(strokes: Sequence[Sequence[Sequence[float]]]) -> list[dict[str
     return [_stroke(i, pts) for i, pts in enumerate(strokes)]
 
 
-def _refs_for_text(text: str, glyph_to_id: dict[str, str], known_chars: set[str], what: str) -> list[str]:
+def _is_hanzi(ch: str) -> bool:
+    return "\u4e00" <= ch <= "\u9fff"
+
+
+def _is_hangul_syllable(ch: str) -> bool:
+    return 0xAC00 <= ord(ch) <= 0xD7A3
+
+
+def _is_hangul_practice(ch: str) -> bool:
+    code = ord(ch)
+    return (
+        0xAC00 <= code <= 0xD7A3
+        or 0x1100 <= code <= 0x11FF
+        or 0x3130 <= code <= 0x318F
+        or 0xA960 <= code <= 0xA97F
+        or 0xD7B0 <= code <= 0xD7FF
+    )
+
+
+def _practice_predicate(language: str) -> Callable[[str], bool]:
+    if language == "zh":
+        return _is_hanzi
+    if language == "ja":
+        return ja_sources.is_practice_char
+    if language == "ko":
+        return _is_hangul_practice
+    raise PipelineError(f"unknown language {language!r}")
+
+
+def _refs_for_text(
+    text: str,
+    glyph_to_id: dict[str, str],
+    known_chars: set[str] | None,
+    what: str,
+    *,
+    language: str = "zh",
+) -> list[str]:
+    """Return packaged character IDs referenced by `text` in a language-aware way.
+
+    Only practice characters (Hanzi for zh, kana/kanji for ja, Hangul for ko)
+    require packaged stroke data; punctuation, whitespace, digits and other
+    symbols are ignored. The default stays Hanzi for backwards compatibility.
+    """
+    predicate = _practice_predicate(language)
     refs: list[str] = []
     for ch in text:
+        if not predicate(ch):
+            continue
         cid = glyph_to_id.get(ch)
         if cid is None:
-            if ch in known_chars:
-                continue  # duplicate glyph in the same text
-            if ch.isspace() or ch in "，。、！？,.!?":
-                continue
             raise PipelineError(f"{what}: character {ch!r} in {text!r} has no packaged stroke data")
         if cid not in refs:
             refs.append(cid)
@@ -415,35 +461,26 @@ def _refs_for_text(text: str, glyph_to_id: dict[str, str], known_chars: set[str]
     return refs
 
 
-def build_bundle(
-    language: str,
-    *,
-    fetch: Callable[[str], list[list[list[float]]]] | None = None,
-    hsk_words: Sequence[dict[str, Any]] | None = None,
-    unihan: dict[str, dict[str, str]] | None = None,
-    offline: bool = False,
-) -> dict[str, Any]:
-    """Build one language bundle. `fetch` defaults to the cached network source."""
-    if language == "zh":
-        if fetch is None:
-            raise PipelineError("a hanzi median source is required for Mandarin")
-        return _build_zh(fetch, hsk_words=hsk_words, unihan=unihan, offline=offline)
-    if language == "ja":
-        if fetch is None:
-            raise PipelineError("a hanzi median source is required for Japanese kanji")
-        return _build_ja(fetch)
-    if language == "ko":
-        return _build_ko()
-    raise PipelineError(f"unknown language {language!r}")
+def _truncate(text: str, limit: int = MEANING_LIMIT) -> str:
+    text = " ".join(str(text).split())
+    if len(text) <= limit:
+        return text
+    cut = text[: limit - 1].rstrip()
+    if " " in cut:
+        cut = cut.rsplit(" ", 1)[0]
+    return cut.rstrip(",;: ") + "…"
 
 
-def _hanzi_strokes(glyph: str, fetch: Callable[[str], list[list[list[float]]]], what: str) -> list[dict[str, Any]]:
-    medians = fetch(glyph)
-    try:
-        strokes = normalize_hanzi_medians(medians, glyph=glyph)
-    except PipelineError as exc:
-        raise PipelineError(f"{what} ({glyph}): {exc}") from exc
-    return _strokes_json(strokes)
+def _word_id(text: str) -> str:
+    return "zh-w-" + "-".join(f"{ord(ch):04x}" for ch in text)
+
+
+def _join_meanings(value: Any) -> str:
+    if isinstance(value, str):
+        return value.strip()
+    if isinstance(value, (list, tuple)):
+        return "; ".join(str(v).strip() for v in value if str(v).strip())
+    return str(value).strip()
 
 
 def _check_strokes(strokes: dict[str, list[list[list[float]]]], label: str) -> None:
@@ -458,33 +495,109 @@ def _check_strokes(strokes: dict[str, list[list[list[float]]]], label: str) -> N
                     raise PipelineError(f"{label} {glyph!r} stroke {i} has point outside unit box: {p!r}")
 
 
-def _is_hanzi(ch: str) -> bool:
-    return "\u4e00" <= ch <= "\u9fff"
+def _hanzi_strokes(glyph: str, fetch: Callable[[str], list[list[list[float]]]], what: str) -> list[dict[str, Any]]:
+    medians = fetch(glyph)
+    try:
+        strokes = normalize_hanzi_medians(medians, glyph=glyph)
+    except PipelineError as exc:
+        raise PipelineError(f"{what} ({glyph}): {exc}") from exc
+    return _strokes_json(strokes)
 
 
-def _truncate(text: str, limit: int = MEANING_LIMIT) -> str:
-    text = " ".join(text.split())
-    if len(text) <= limit:
-        return text
-    cut = text[: limit - 1].rstrip()
-    if " " in cut:
-        cut = cut.rsplit(" ", 1)[0]
-    return cut.rstrip(",;: ") + "…"
+def _enforce_level_content(bundle: dict[str, Any]) -> None:
+    """G2: every level has characters, words and sentences."""
+    lang = bundle["language"]
+    for level in bundle["levels"]:
+        lid = level["id"]
+        for key in ("characters", "words", "sentences"):
+            if not any(item["levelId"] == lid for item in bundle[key]):
+                raise PipelineError(f"{lang} level {lid} has no {key}")
 
 
-def _word_id(text: str) -> str:
-    return "zh-w-" + "-".join(f"{ord(ch):04x}" for ch in text)
+def _enforce_ja_story_reading(story: dict[str, Any], packaged_kana: set[str]) -> None:
+    readings = [("titleReading", story.get("titleReading", ""))]
+    readings += [(f"paragraph {i}", para.get("reading", "")) for i, para in enumerate(story["paragraphs"])]
+    for label, reading in readings:
+        if not str(reading).strip():
+            raise PipelineError(f"story {story['id']} {label} has no reading aid")
+        for ch in reading:
+            if ja_sources.is_cjk_kanji(ch) and not ja_sources.is_kana_glyph(ch):
+                raise PipelineError(f"story {story['id']} {label} reading contains kanji {ch!r}")
+            if ja_sources.is_kana_glyph(ch) and ch not in packaged_kana:
+                raise PipelineError(
+                    f"story {story['id']} {label} reading contains unpackaged kana {ch!r}"
+                )
 
+
+def _enforce_story_rules(bundle: dict[str, Any]) -> None:
+    """Stories live only in advanced levels (>=3 each) and stay within cumulative scope."""
+    lang = bundle["language"]
+    predicate = _practice_predicate(lang)
+    level_order = {lv["id"]: lv["order"] for lv in bundle["levels"]}
+    char_order: dict[str, int] = {}
+    for char in bundle["characters"]:
+        glyph = char["glyph"]
+        order = level_order[char["levelId"]]
+        if glyph in char_order:
+            raise PipelineError(f"{lang} duplicate packaged glyph {glyph!r}")
+        char_order[glyph] = order
+    packaged_kana = {c["glyph"] for c in bundle["characters"] if ja_sources.is_kana_glyph(c["glyph"])} if lang == "ja" else set()
+
+    stories_by_level: dict[str, list[dict[str, Any]]] = {}
+    for story in bundle["stories"]:
+        lid = story["levelId"]
+        if lid not in level_order:
+            raise PipelineError(f"story {story['id']} references unknown level {lid!r}")
+        stories_by_level.setdefault(lid, []).append(story)
+    for level in bundle["levels"]:
+        lid = level["id"]
+        count = len(stories_by_level.get(lid, []))
+        if level["isAdvanced"]:
+            if count < 3:
+                raise PipelineError(f"{lang} advanced level {lid} has {count} stories; at least 3 required")
+        elif count:
+            raise PipelineError(f"{lang} non-advanced level {lid} has {count} stories; stories belong only in advanced levels")
+
+    for story in bundle["stories"]:
+        lid = story["levelId"]
+        limit = level_order[lid]
+        if not str(story.get("titleReading", "")).strip():
+            raise PipelineError(f"story {story['id']} has no titleReading")
+        texts = [story.get("title", "")] + [para.get("text", "") for para in story["paragraphs"]]
+        for text in texts:
+            if not str(text).strip():
+                raise PipelineError(f"story {story['id']} has empty title or paragraph text")
+            for ch in text:
+                if not predicate(ch):
+                    continue
+                glyph_order = char_order.get(ch)
+                if glyph_order is None:
+                    raise PipelineError(
+                        f"story {story['id']}: character {ch!r} in {text!r} has no packaged stroke data"
+                    )
+                if glyph_order > limit:
+                    raise PipelineError(
+                        f"story {story['id']} ({lid}) uses {ch!r} introduced at a later level"
+                    )
+        if lang == "ja":
+            _enforce_ja_story_reading(story, packaged_kana)
+
+
+# ---------------------------------------------------------------------------
+# Mandarin
+# ---------------------------------------------------------------------------
 
 def _build_zh(
     fetch: Callable[[str], list[list[list[float]]]],
     *,
     hsk_words: Sequence[dict[str, Any]] | None = None,
     unihan: dict[str, dict[str, str]] | None = None,
+    stories: Sequence[dict[str, Any]] | None = None,
     offline: bool = False,
 ) -> dict[str, Any]:
     words_source = list(hsk_words) if hsk_words is not None else zh_sources.load_hsk_words(offline=offline)
     unihan_source = unihan if unihan is not None else zh_sources.load_unihan(offline=offline)
+    story_source = list(stories) if stories is not None else ZH_STORIES
 
     levels = [
         {"id": level_id, "language": "zh", "name": name, "order": order, "isAdvanced": advanced}
@@ -516,7 +629,7 @@ def _build_zh(
     for rows in words_by_level.values():
         rows.sort(key=lambda w: (int(w.get("frequency", 1_000_000)), str(w["simplified"])))
 
-    # Add every Hanzi used by HSK 1-4 words to the lowest level whose word list uses it.
+    # Add every Hanzi used by HSK 1-6 words at the lowest level whose word list uses it.
     # Existing curated characters keep their original IDs, levels and readings.
     for _level_id, num, _name, _order, _advanced in ZH_LEVELS:
         for entry in words_by_level[num]:
@@ -600,7 +713,7 @@ def _build_zh(
             "id": sid, "levelId": level_id, "text": text, "reading": reading, "translation": translation,
             "characterIds": _refs_for_text(text, glyph_to_id, known_glyphs, f"sentence {sid}"),
         })
-    for story in ZH_STORIES:
+    for story in story_source:
         paras = story["paragraphs"]
         all_text = "".join(p["text"] for p in paras)
         bundle["stories"].append({
@@ -610,39 +723,192 @@ def _build_zh(
             "titleReading": story["titleReading"],
             "paragraphs": [dict(p) for p in paras],
             "characterIds": _refs_for_text(all_text, glyph_to_id, known_glyphs, f"story {story['id']}"),
-            "reviewedBy": story["reviewedBy"],
-            "reviewedOn": story["reviewedOn"],
+            "reviewedBy": story.get("reviewedBy"),
+            "reviewedOn": story.get("reviewedOn"),
         })
     return bundle
 
 
-def _build_ja(fetch: Callable[[str], list[list[list[float]]]]) -> dict[str, Any]:
-    _check_strokes(KANA, "kana")
+# ---------------------------------------------------------------------------
+# Japanese
+# ---------------------------------------------------------------------------
+
+def _ja_level(entry: dict[str, Any]) -> str:
+    raw = entry.get("jlpt", entry.get("level"))
+    level = str(raw or "").strip().lower()
+    if level not in ja_sources.JLPT_LEVELS:
+        raise PipelineError(f"Japanese entry has unsupported JLPT level {raw!r}")
+    return level
+
+
+def _ja_extra_kanji(
+    vocab: Sequence[dict[str, Any]],
+    kanji: Sequence[dict[str, Any]],
+) -> dict[str, list[str]]:
+    """Assign non-JLPT kanji used by vocabulary/examples to their lowest level."""
+    kana = set(ja_sources.KANA_GLYPHS)
+    jlpt_kanji = {str(entry["character"]) for entry in kanji}
+    extra: dict[str, list[str]] = {level: [] for level in ja_sources.JLPT_LEVELS}
+    assigned: set[str] = set()
+    vocab_by_level: dict[str, list[dict[str, Any]]] = {level: [] for level in ja_sources.JLPT_LEVELS}
+    for entry in vocab:
+        vocab_by_level[_ja_level(entry)].append(entry)
+    for level in ja_sources.JLPT_LEVELS:
+        for entry in vocab_by_level[level]:
+            texts = [str(entry.get("word", ""))]
+            texts.extend(str(ex.get("ja", "")) for ex in entry.get("examples", []) or [])
+            for text in texts:
+                for ch in text:
+                    if ch in kana or ch in jlpt_kanji or ch in assigned:
+                        continue
+                    if ja_sources.is_cjk_kanji(ch):
+                        extra[level].append(ch)
+                        assigned.add(ch)
+    return extra
+
+
+def _ja_format_readings(onyomi: Any, kunyomi: Any, *, romanized: bool = False) -> str:
+    on = [str(v).strip() for v in (onyomi or []) if str(v).strip()]
+    kun = [str(v).strip() for v in (kunyomi or []) if str(v).strip()]
+    if not on and not kun:
+        raise PipelineError("Japanese kanji has neither on nor kun readings")
+    if romanized:
+        on = [v.lower() for v in on]
+        kun = [v.lower() for v in kun]
+        sep = ", "
+    else:
+        sep = "、"
+    parts: list[str] = []
+    if on:
+        parts.append("on: " + sep.join(on))
+    if kun:
+        parts.append("kun: " + sep.join(kun))
+    return " / ".join(parts)
+
+
+def _ja_required_glyphs(
+    vocab: Sequence[dict[str, Any]],
+    kanji: Sequence[dict[str, Any]],
+) -> set[str]:
+    glyphs = set(ja_sources.KANA_GLYPHS)
+    glyphs.update(str(entry["character"]) for entry in kanji)
+    for chars in _ja_extra_kanji(vocab, kanji).values():
+        glyphs.update(chars)
+    return glyphs
+
+
+def _build_ja(
+    *,
+    ja_vocab: Sequence[dict[str, Any]] | None = None,
+    ja_kanji: Sequence[dict[str, Any]] | None = None,
+    ja_unihan: dict[str, dict[str, Any]] | None = None,
+    kanjivg_strokes: dict[str, list[list[list[float]]]] | None = None,
+    stories: Sequence[dict[str, Any]] | None = None,
+    offline: bool = False,
+) -> dict[str, Any]:
+    vocab_source = list(ja_vocab) if ja_vocab is not None else ja_sources.load_openjlpt_vocab(offline=offline)
+    kanji_source = list(ja_kanji) if ja_kanji is not None else ja_sources.load_openjlpt_kanji(offline=offline)
+    unihan_source = ja_unihan if ja_unihan is not None else ja_sources.load_unihan_japanese(offline=offline)
+    story_source = list(stories) if stories is not None else JA_STORIES
+
+    extra_by_level = _ja_extra_kanji(vocab_source, kanji_source)
+    required = _ja_required_glyphs(vocab_source, kanji_source)
+    strokes_source = kanjivg_strokes if kanjivg_strokes is not None else ja_sources.load_kanjivg_strokes(
+        glyphs=required, offline=offline
+    )
+    missing = sorted(g for g in required if g not in strokes_source)
+    if missing:
+        raise PipelineError(
+            "KanjiVG is missing stroke data for: " + "、".join(missing[:20])
+        )
+    used_strokes = {glyph: strokes_source[glyph] for glyph in required}
+    _check_strokes(used_strokes, "Japanese glyph")
+
     levels = [
         {"id": "ja-kana", "language": "ja", "name": "Hiragana & Katakana", "order": 0, "isAdvanced": False},
-        {"id": "ja-n5", "language": "ja", "name": "JLPT N5 starter", "order": 1, "isAdvanced": False},
+        *[
+            {"id": JLPT_TO_LEVEL[level], "language": "ja", "name": f"JLPT {level.upper()}", "order": idx + 1,
+             "isAdvanced": level in ("n3", "n2", "n1")}
+            for idx, level in enumerate(ja_sources.JLPT_LEVELS)
+        ],
     ]
     characters: list[dict[str, Any]] = []
-    for key, glyph, reading, meaning in JA_KANA:
+    by_glyph: dict[str, dict[str, Any]] = {}
+
+    curated_kana = {glyph: (key, reading, meaning) for key, glyph, reading, meaning in JA_KANA}
+    kana_order = [glyph for _key, glyph, _reading, _meaning in JA_KANA]
+    kana_order += [glyph for glyph in sorted(ja_sources.KANA_GLYPHS) if glyph not in curated_kana]
+    for glyph in kana_order:
+        curated = curated_kana.get(glyph)
+        if curated is not None:
+            key, reading, meaning = curated
+            cid = f"ja-c-kana-{key}"
+        else:
+            reading, meaning = ja_sources.kana_metadata(glyph)
+            cid = f"ja-c-kana-u{ord(glyph):04x}"
         characters.append({
-            "id": f"ja-c-kana-{key}",
+            "id": cid,
             "levelId": "ja-kana",
             "glyph": glyph,
             "reading": reading,
             "meaning": meaning,
             "tags": ["kana"],
-            "strokes": _strokes_json(KANA[glyph]),
+            "strokes": _strokes_json(used_strokes[glyph]),
         })
-    for key, glyph, reading, meaning in JA_N5:
-        characters.append({
-            "id": f"ja-c-n5-{key}",
-            "levelId": "ja-n5",
-            "glyph": glyph,
-            "reading": reading,
-            "meaning": meaning,
-            "tags": ["n5"],
-            "strokes": _hanzi_strokes(glyph, fetch, f"ja kanji {key}"),
-        })
+        by_glyph[glyph] = characters[-1]
+
+    curated_n5 = {glyph: (key, reading, meaning) for key, glyph, reading, meaning in JA_N5}
+    kanji_by_level: dict[str, list[dict[str, Any]]] = {level: [] for level in ja_sources.JLPT_LEVELS}
+    seen_kanji: set[str] = set()
+    for entry in kanji_source:
+        glyph = str(entry.get("character", ""))
+        if not glyph:
+            raise PipelineError("OpenJLPT kanji entry has empty character")
+        if glyph in by_glyph or glyph in seen_kanji:
+            raise PipelineError(f"duplicate Japanese kanji glyph {glyph!r}")
+        seen_kanji.add(glyph)
+        kanji_by_level[_ja_level(entry)].append(entry)
+
+    for level in ja_sources.JLPT_LEVELS:
+        level_id = JLPT_TO_LEVEL[level]
+        entries = sorted(kanji_by_level[level], key=lambda e: ord(str(e["character"])))
+        for entry in entries:
+            glyph = str(entry["character"])
+            curated = curated_n5.get(glyph) if level == "n5" else None
+            if curated is not None:
+                key, reading, meaning = curated
+                cid = f"ja-c-n5-{key}"
+            else:
+                reading = _ja_format_readings(entry.get("onyomi"), entry.get("kunyomi"))
+                meaning = _join_meanings(entry.get("meanings"))
+                if not meaning:
+                    raise PipelineError(f"Japanese kanji {glyph!r} has no meaning")
+                cid = f"ja-c-{level}-u{ord(glyph):04x}"
+            characters.append({
+                "id": cid,
+                "levelId": level_id,
+                "glyph": glyph,
+                "reading": reading,
+                "meaning": _truncate(meaning),
+                "tags": [level],
+                "strokes": _strokes_json(used_strokes[glyph]),
+            })
+            by_glyph[glyph] = characters[-1]
+
+        for glyph in extra_by_level[level]:
+            meta = unihan_source.get(glyph)
+            if not meta or not meta.get("meaning") or not (meta.get("onyomi") or meta.get("kunyomi")):
+                raise PipelineError(f"no Unihan Japanese readings/gloss for extra kanji {glyph!r}")
+            characters.append({
+                "id": f"ja-c-{level}-u{ord(glyph):04x}",
+                "levelId": level_id,
+                "glyph": glyph,
+                "reading": _ja_format_readings(meta.get("onyomi"), meta.get("kunyomi"), romanized=True),
+                "meaning": _truncate(str(meta["meaning"])),
+                "tags": [level],
+                "strokes": _strokes_json(used_strokes[glyph]),
+            })
+            by_glyph[glyph] = characters[-1]
 
     bundle: dict[str, Any] = {
         "schemaVersion": 1,
@@ -654,47 +920,253 @@ def _build_ja(fetch: Callable[[str], list[list[list[float]]]]) -> dict[str, Any]
         "stories": [],
     }
     glyph_to_id = {c["glyph"]: c["id"] for c in characters}
-    for wid, level_id, text, reading, meaning in JA_WORDS:
+    known_glyphs = set(glyph_to_id)
+
+    # Curated kana-level words, then curated N5 words, then OpenJLPT words deduped
+    # by text keeping the lowest JLPT level.
+    for key, level_id, text, reading, meaning in JA_KANA_WORDS:
+        wid = f"ja-w-kana-{key}"
         bundle["words"].append({
             "id": wid, "levelId": level_id, "text": text, "reading": reading, "meaning": meaning,
-            "characterIds": _refs_for_text(text, glyph_to_id, set(glyph_to_id), f"word {wid}"),
+            "characterIds": _refs_for_text(text, glyph_to_id, known_glyphs, f"word {wid}", language="ja"),
+        })
+    curated_word_texts = {text for _key, _lvl, text, _r, _m in JA_KANA_WORDS}
+    for wid, level_id, text, reading, meaning in JA_WORDS:
+        curated_word_texts.add(text)
+        bundle["words"].append({
+            "id": wid, "levelId": level_id, "text": text, "reading": reading, "meaning": meaning,
+            "characterIds": _refs_for_text(text, glyph_to_id, known_glyphs, f"word {wid}", language="ja"),
+        })
+
+    seen_word_texts = set(curated_word_texts)
+    seen_word_ids: set[str] = set()
+    vocab_by_level: dict[str, list[dict[str, Any]]] = {level: [] for level in ja_sources.JLPT_LEVELS}
+    for entry in vocab_source:
+        vocab_by_level[_ja_level(entry)].append(entry)
+    for level in ja_sources.JLPT_LEVELS:
+        level_id = JLPT_TO_LEVEL[level]
+        for entry in vocab_by_level[level]:
+            text = str(entry.get("word", ""))
+            if not text:
+                raise PipelineError("OpenJLPT vocabulary entry has empty word")
+            if text in seen_word_texts:
+                continue
+            seen_word_texts.add(text)
+            wid = f"ja-w-{entry['id']}"
+            if wid in seen_word_ids:
+                raise PipelineError(f"duplicate Japanese word id {wid!r}")
+            seen_word_ids.add(wid)
+            reading = f"{entry.get('reading', '').strip()} · {entry.get('romaji', '').strip()}".strip(" ·")
+            if not reading:
+                raise PipelineError(f"Japanese word {text!r} has no reading")
+            meaning = _join_meanings(entry.get("meanings"))
+            if not meaning:
+                raise PipelineError(f"Japanese word {text!r} has no meaning")
+            bundle["words"].append({
+                "id": wid,
+                "levelId": level_id,
+                "text": text,
+                "reading": reading,
+                "meaning": _truncate(meaning),
+                "characterIds": _refs_for_text(text, glyph_to_id, known_glyphs, f"word {wid}", language="ja"),
+            })
+
+    for sid, level_id, text, reading, translation in JA_KANA_SENTENCES:
+        bundle["sentences"].append({
+            "id": sid, "levelId": level_id, "text": text, "reading": reading, "translation": translation,
+            "characterIds": _refs_for_text(text, glyph_to_id, known_glyphs, f"sentence {sid}", language="ja"),
         })
     for sid, level_id, text, reading, translation in JA_SENTENCES:
         bundle["sentences"].append({
             "id": sid, "levelId": level_id, "text": text, "reading": reading, "translation": translation,
-            "characterIds": _refs_for_text(text, glyph_to_id, set(glyph_to_id), f"sentence {sid}"),
+            "characterIds": _refs_for_text(text, glyph_to_id, known_glyphs, f"sentence {sid}", language="ja"),
+        })
+
+    seen_tatoeba: set[Any] = set()
+    for level in ja_sources.JLPT_LEVELS:
+        level_id = JLPT_TO_LEVEL[level]
+        for entry in vocab_by_level[level]:
+            for ex in entry.get("examples", []) or []:
+                furigana = str(ex.get("furigana", "") or "")
+                if not furigana:
+                    continue
+                tatoeba_id = ex.get("tatoeba_id")
+                if tatoeba_id is None:
+                    raise PipelineError(f"OpenJLPT example without tatoeba_id in word {entry.get('word')!r}")
+                if tatoeba_id in seen_tatoeba:
+                    continue
+                seen_tatoeba.add(tatoeba_id)
+                text = str(ex.get("ja", ""))
+                translation = str(ex.get("en", ""))
+                if not text or not translation:
+                    raise PipelineError(f"OpenJLPT example {tatoeba_id!r} is missing ja/en text")
+                sid = f"ja-s-t{tatoeba_id}"
+                try:
+                    reading = ja_sources.furigana_to_kana(furigana)
+                except PipelineError as exc:
+                    raise PipelineError(f"example {tatoeba_id!r}: {exc}") from exc
+                bundle["sentences"].append({
+                    "id": sid,
+                    "levelId": level_id,
+                    "text": text,
+                    "reading": reading,
+                    "translation": translation,
+                    "characterIds": _refs_for_text(text, glyph_to_id, known_glyphs, f"sentence {sid}", language="ja"),
+                })
+
+    for story in story_source:
+        paras = [dict(p) for p in story["paragraphs"]]
+        all_text = "".join(p["text"] for p in paras)
+        bundle["stories"].append({
+            "id": story["id"],
+            "levelId": story["levelId"],
+            "title": story["title"],
+            "titleReading": story["titleReading"],
+            "paragraphs": paras,
+            "characterIds": _refs_for_text(all_text, glyph_to_id, known_glyphs, f"story {story['id']}", language="ja"),
+            "reviewedBy": story.get("reviewedBy"),
+            "reviewedOn": story.get("reviewedOn"),
         })
     return bundle
 
 
-def _build_ko() -> dict[str, Any]:
-    kana_free_strokes: dict[str, list[list[list[float]]]] = {}
-    for glyph, jamo_strokes in JAMO.items():
-        kana_free_strokes[glyph] = [[list(p) for p in s] for s in jamo_strokes]
-    for glyph, (consonant, vowel) in KO_COMPOSED.items():
-        strokes = compose_cv(consonant, vowel)
-        kana_free_strokes[glyph] = [[list(p) for p in s] for s in strokes]
-    _check_strokes(kana_free_strokes, "hangul")
+# ---------------------------------------------------------------------------
+# Korean
+# ---------------------------------------------------------------------------
+
+def _build_ko(
+    *,
+    pzda_entries: Sequence[dict[str, Any]] | None = None,
+    stories: Sequence[dict[str, Any]] | None = None,
+    offline: bool = False,
+) -> dict[str, Any]:
+    entries = list(pzda_entries) if pzda_entries is not None else ko_sources.load_pzda_entries(offline=offline)
+    story_source = list(stories) if stories is not None else KO_STORIES
 
     levels = [
-        {"id": "ko-hangul", "language": "ko", "name": "Hangul basics", "order": 0, "isAdvanced": False},
-        {"id": "ko-topik1", "language": "ko", "name": "TOPIK 1 starter", "order": 1, "isAdvanced": False},
+        {"id": level_id, "language": "ko", "name": name, "order": order, "isAdvanced": advanced}
+        for level_id, name, order, advanced in KO_LEVELS
     ]
+    entries_by_level: dict[str, list[dict[str, Any]]] = {lid: [] for lid in KO_LEVEL_IDS}
+    for entry in entries:
+        lid = entry.get("levelId")
+        if lid not in entries_by_level:
+            raise PipelineError(f"PZDA entry {entry.get('id')!r} has unsupported level {lid!r}")
+        entries_by_level[lid].append(entry)
+
+    # --- Characters: 40 jamo, curated starter syllables, then generated syllables.
     characters: list[dict[str, Any]] = []
-    for level_id, rows in (("ko-hangul", KO_HANGUL), ("ko-topik1", KO_TOPIK1)):
+    by_glyph: dict[str, dict[str, Any]] = {}
+    raw_strokes: dict[str, list[list[list[float]]]] = {}
+
+    curated_jamo_rows = {
+        glyph: (key, reading, meaning)
+        for key, glyph, reading, meaning in KO_HANGUL
+        if glyph in JAMO
+    }
+    jamo_order: list[str] = []
+    for key, glyph, _reading, _meaning in KO_HANGUL:
+        if glyph in JAMO and glyph not in jamo_order:
+            jamo_order.append(glyph)
+    for glyph in HANGUL_CONSONANTS + HANGUL_VOWELS:
+        if glyph not in jamo_order:
+            jamo_order.append(glyph)
+    if len(jamo_order) != 40 or set(jamo_order) != set(JAMO_METADATA) or set(jamo_order) != set(JAMO):
+        raise PipelineError("Hangul jamo metadata/templates must cover all 40 modern jamo")
+    for glyph in jamo_order:
+        if glyph not in JAMO:
+            raise PipelineError(f"missing Hangul jamo strokes for {glyph!r}")
+        if glyph not in JAMO_METADATA:
+            raise PipelineError(f"missing Hangul jamo metadata for {glyph!r}")
+        curated = curated_jamo_rows.get(glyph)
+        if curated is not None:
+            key, reading, meaning = curated
+            cid = f"ko-c-{key}"
+        else:
+            reading, meaning = JAMO_METADATA[glyph]
+            cid = f"ko-c-jamo-u{ord(glyph):04x}"
+        raw = [[[float(p[0]), float(p[1])] for p in s] for s in JAMO[glyph]]
+        raw_strokes[glyph] = raw
+        characters.append({
+            "id": cid,
+            "levelId": "ko-hangul",
+            "glyph": glyph,
+            "reading": reading,
+            "meaning": meaning,
+            "tags": ["hangul"],
+            "strokes": _strokes_json(raw),
+        })
+        by_glyph[glyph] = characters[-1]
+
+    curated_syllables = [
+        ("ko-hangul", KO_HANGUL),
+        ("ko-topik12", KO_TOPIK12),
+    ]
+    for level_id, rows in curated_syllables:
         for key, glyph, reading, meaning in rows:
-            if glyph not in kana_free_strokes:
-                raise PipelineError(f"missing Hangul strokes for {glyph!r}")
-            tags = ["hangul"] if level_id == "ko-hangul" else ["topik1"]
+            if not _is_hangul_syllable(glyph):
+                continue
+            strokes = compose_syllable(glyph)
+            raw = [[[float(p[0]), float(p[1])] for p in s] for s in strokes]
+            raw_strokes[glyph] = raw
             characters.append({
                 "id": f"ko-c-{key}",
                 "levelId": level_id,
                 "glyph": glyph,
                 "reading": reading,
                 "meaning": meaning,
-                "tags": tags,
-                "strokes": _strokes_json(kana_free_strokes[glyph]),
+                "tags": ["hangul"] if level_id == "ko-hangul" else [level_id.split("-", 1)[1]],
+                "strokes": _strokes_json(raw),
             })
+            by_glyph[glyph] = characters[-1]
+
+    # Assign every syllable used by curated content, PZDA words/examples and stories
+    # to the lowest level that uses it (curated glyphs above already keep their IDs).
+    syllable_level: dict[str, str] = {}
+
+    def record_syllables(text: str, level_id: str) -> None:
+        for ch in text:
+            if _is_hangul_syllable(ch) and ch not in by_glyph and ch not in syllable_level:
+                syllable_level[ch] = level_id
+
+    for level_id in KO_LEVEL_IDS:
+        for _wid, word_level, text, _reading, _meaning in KO_WORDS:
+            if word_level == level_id:
+                record_syllables(text, level_id)
+        for _sid, sent_level, text, _reading, _translation in KO_SENTENCES:
+            if sent_level == level_id:
+                record_syllables(text, level_id)
+        for entry in entries_by_level[level_id]:
+            record_syllables(str(entry["ko"]), level_id)
+            record_syllables(str(entry["ex"]), level_id)
+    for level_id in KO_LEVEL_IDS:
+        for story in story_source:
+            if story["levelId"] != level_id:
+                continue
+            texts = [story["title"]] + [p["text"] for p in story["paragraphs"]]
+            for text in texts:
+                for ch in text:
+                    if _is_hangul_syllable(ch) and ch not in by_glyph and ch not in syllable_level:
+                        syllable_level[ch] = level_id
+
+    for glyph, level_id in sorted(syllable_level.items(), key=lambda item: (KO_ORDER[item[1]], ord(item[0]))):
+        strokes = compose_syllable(glyph)
+        raw = [[[float(p[0]), float(p[1])] for p in s] for s in strokes]
+        raw_strokes[glyph] = raw
+        reading = romanize_hangul(glyph)
+        short = level_id.split("-", 1)[1]
+        characters.append({
+            "id": f"ko-c-{short}-u{ord(glyph):04x}",
+            "levelId": level_id,
+            "glyph": glyph,
+            "reading": reading,
+            "meaning": f"{reading} syllable",
+            "tags": ["hangul"] if level_id == "ko-hangul" else [short],
+            "strokes": _strokes_json(raw),
+        })
+        by_glyph[glyph] = characters[-1]
+
+    _check_strokes(raw_strokes, "Hangul")
 
     bundle: dict[str, Any] = {
         "schemaVersion": 1,
@@ -706,16 +1178,132 @@ def _build_ko() -> dict[str, Any]:
         "stories": [],
     }
     glyph_to_id = {c["glyph"]: c["id"] for c in characters}
+    known_glyphs = set(glyph_to_id)
+
+    # Curated starter words keep their IDs; PZDA words follow, deduped by text at
+    # the lowest course/level.
     for wid, level_id, text, reading, meaning in KO_WORDS:
+        if level_id not in KO_ORDER:
+            raise PipelineError(f"curated Korean word {wid} has unknown level {level_id!r}")
         bundle["words"].append({
             "id": wid, "levelId": level_id, "text": text, "reading": reading, "meaning": meaning,
-            "characterIds": _refs_for_text(text, glyph_to_id, set(glyph_to_id), f"word {wid}"),
+            "characterIds": _refs_for_text(text, glyph_to_id, known_glyphs, f"word {wid}", language="ko"),
         })
+    seen_word_texts = {text for _wid, _lvl, text, _r, _m in KO_WORDS}
+    seen_word_ids = {wid for wid, _lvl, _t, _r, _m in KO_WORDS}
+    for level_id in KO_LEVEL_IDS:
+        for entry in entries_by_level[level_id]:
+            text = str(entry["ko"])
+            if text in seen_word_texts:
+                continue
+            seen_word_texts.add(text)
+            wid = f"ko-w-{entry['id']}"
+            if wid in seen_word_ids:
+                raise PipelineError(f"duplicate Korean word id {wid!r}")
+            seen_word_ids.add(wid)
+            meaning = str(entry.get("en", "")).strip()
+            if not meaning:
+                raise PipelineError(f"PZDA entry {entry['id']!r} has no English meaning")
+            bundle["words"].append({
+                "id": wid,
+                "levelId": level_id,
+                "text": text,
+                "reading": romanize_hangul(text),
+                "meaning": _truncate(meaning),
+                "characterIds": _refs_for_text(text, glyph_to_id, known_glyphs, f"word {wid}", language="ko"),
+            })
+
     for sid, level_id, text, reading, translation in KO_SENTENCES:
+        if level_id not in KO_ORDER:
+            raise PipelineError(f"curated Korean sentence {sid} has unknown level {level_id!r}")
         bundle["sentences"].append({
             "id": sid, "levelId": level_id, "text": text, "reading": reading, "translation": translation,
-            "characterIds": _refs_for_text(text, glyph_to_id, set(glyph_to_id), f"sentence {sid}"),
+            "characterIds": _refs_for_text(text, glyph_to_id, known_glyphs, f"sentence {sid}", language="ko"),
         })
+    seen_examples: set[str] = set()
+    for level_id in KO_LEVEL_IDS:
+        for entry in entries_by_level[level_id]:
+            text = str(entry["ex"])
+            if not text or text in seen_examples:
+                continue
+            seen_examples.add(text)
+            translation = str(entry.get("exEn", "")).strip()
+            if not translation:
+                raise PipelineError(f"PZDA example for {entry['id']!r} has no English translation")
+            sid = f"ko-s-{entry['id']}"
+            bundle["sentences"].append({
+                "id": sid,
+                "levelId": level_id,
+                "text": text,
+                "reading": romanize_hangul(text),
+                "translation": translation,
+                "characterIds": _refs_for_text(text, glyph_to_id, known_glyphs, f"sentence {sid}", language="ko"),
+            })
+
+    for story in story_source:
+        paras = []
+        for para in story["paragraphs"]:
+            text = str(para["text"])
+            paras.append({
+                "text": text,
+                "reading": str(para.get("reading") or romanize_hangul(text)),
+                "translation": para["translation"],
+            })
+        all_text = "".join(p["text"] for p in paras)
+        bundle["stories"].append({
+            "id": story["id"],
+            "levelId": story["levelId"],
+            "title": story["title"],
+            "titleReading": str(story.get("titleReading") or romanize_hangul(story["title"])),
+            "paragraphs": paras,
+            "characterIds": _refs_for_text(all_text, glyph_to_id, known_glyphs, f"story {story['id']}", language="ko"),
+            "reviewedBy": story.get("reviewedBy"),
+            "reviewedOn": story.get("reviewedOn"),
+        })
+    return bundle
+
+
+# ---------------------------------------------------------------------------
+# Public API
+# ---------------------------------------------------------------------------
+
+def build_bundle(
+    language: str,
+    *,
+    fetch: Callable[[str], list[list[list[float]]]] | None = None,
+    hsk_words: Sequence[dict[str, Any]] | None = None,
+    unihan: dict[str, dict[str, str]] | None = None,
+    ja_vocab: Sequence[dict[str, Any]] | None = None,
+    ja_kanji: Sequence[dict[str, Any]] | None = None,
+    ja_unihan: dict[str, dict[str, Any]] | None = None,
+    kanjivg_strokes: dict[str, list[list[list[float]]]] | None = None,
+    pzda_entries: Sequence[dict[str, Any]] | None = None,
+    stories: Sequence[dict[str, Any]] | None = None,
+    offline: bool = False,
+) -> dict[str, Any]:
+    """Build one language bundle and enforce bundle/story quality rules."""
+    if language == "zh":
+        if fetch is None:
+            raise PipelineError("a hanzi median source is required for Mandarin")
+        bundle = _build_zh(fetch, hsk_words=hsk_words, unihan=unihan, stories=stories, offline=offline)
+    elif language == "ja":
+        bundle = _build_ja(
+            ja_vocab=ja_vocab,
+            ja_kanji=ja_kanji,
+            ja_unihan=ja_unihan,
+            kanjivg_strokes=kanjivg_strokes,
+            stories=stories,
+            offline=offline,
+        )
+    elif language == "ko":
+        bundle = _build_ko(pzda_entries=pzda_entries, stories=stories, offline=offline)
+    else:
+        raise PipelineError(f"unknown language {language!r}")
+    errors = validate_bundle(bundle, language=language)
+    if errors:
+        raise PipelineError(f"{language} bundle failed validation:\n  - " + "\n  - ".join(errors))
+    _enforce_level_content(bundle)
+    _enforce_story_rules(bundle)
     return bundle
 
 
@@ -752,7 +1340,7 @@ def build_all(
     raw_dir: Path = zh_sources.DEFAULT_RAW,
     offline: bool = False,
 ) -> dict[str, dict[str, Any]]:
-    """Fetch/cache Hanzi data, build all three bundles, validate and write assets."""
+    """Load pinned sources, build all three bundles, validate and write assets."""
     cache = Path(cache_dir)
     out = Path(out_dir)
     content_dir = out / "content"
@@ -760,6 +1348,10 @@ def build_all(
 
     hsk_words = zh_sources.load_hsk_words(raw_dir=raw_dir, offline=offline)
     unihan = zh_sources.load_unihan(raw_dir=raw_dir, offline=offline)
+    ja_vocab = ja_sources.load_openjlpt_vocab(raw_dir=raw_dir, offline=offline)
+    ja_kanji = ja_sources.load_openjlpt_kanji(raw_dir=raw_dir, offline=offline)
+    ja_unihan = zh_sources.load_unihan_japanese(raw_dir=raw_dir, offline=offline)
+    pzda_entries = ko_sources.load_pzda_entries(raw_dir=raw_dir, offline=offline)
 
     def fetch(glyph: str) -> list[list[list[float]]]:
         if offline and not (cache / f"{urllib.parse.quote(glyph)}.json").exists():
@@ -767,18 +1359,35 @@ def build_all(
         return fetch_hanzi_medians(glyph, cache)
 
     if not offline:
-        needed: set[str] = {glyph for _key, glyph, _reading, _meaning in JA_N5}
-        needed.update(glyph for _level_id, rows in (("zh-hsk1", ZH_HSK1), ("zh-hsk2", ZH_HSK2), ("zh-hsk3", ZH_HSK3)) for _k, glyph, _r, _m in rows)
+        needed: set[str] = set()
+        for rows in (ZH_HSK1, ZH_HSK2, ZH_HSK3):
+            needed.update(glyph for _key, glyph, _reading, _meaning in rows)
         for word in hsk_words:
             needed.update(ch for ch in str(word["simplified"]) if _is_hanzi(ch))
         _prefetch_hanzi(sorted(needed), cache, fetch)
 
+    ja_required = _ja_required_glyphs(ja_vocab, ja_kanji)
+    kanjivg_strokes = ja_sources.load_kanjivg_strokes(
+        glyphs=ja_required, raw_dir=raw_dir, offline=offline
+    )
+
     bundles: dict[str, dict[str, Any]] = {}
     for language in ("zh", "ja", "ko"):
         if language == "zh":
-            bundle = build_bundle(language, fetch=fetch, hsk_words=hsk_words, unihan=unihan, offline=offline)
+            bundle = build_bundle(
+                language, fetch=fetch, hsk_words=hsk_words, unihan=unihan, offline=offline
+            )
+        elif language == "ja":
+            bundle = build_bundle(
+                language,
+                ja_vocab=ja_vocab,
+                ja_kanji=ja_kanji,
+                ja_unihan=ja_unihan,
+                kanjivg_strokes=kanjivg_strokes,
+                offline=offline,
+            )
         else:
-            bundle = build_bundle(language, fetch=fetch)
+            bundle = build_bundle(language, pzda_entries=pzda_entries, offline=offline)
         errors = validate_bundle(bundle, language=language)
         if errors:
             raise PipelineError(f"{language} bundle failed validation:\n  - " + "\n  - ".join(errors))
@@ -786,7 +1395,10 @@ def build_all(
 
     for language, bundle in bundles.items():
         path = content_dir / f"{language}.json"
-        path.write_text(json.dumps(bundle, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        path.write_text(
+            json.dumps(bundle, ensure_ascii=False, separators=(",", ":")) + "\n",
+            encoding="utf-8",
+        )
 
     (out / "ATTRIBUTION.txt").write_text(
         ATTRIBUTION.format(
@@ -794,6 +1406,9 @@ def build_all(
             hsk_commit=zh_sources.HSK_COMMIT,
             unihan_version=zh_sources.UNIHAN_VERSION,
             meaning_limit=MEANING_LIMIT,
+            openjlpt_commit=ja_sources.OPENJLPT_COMMIT,
+            kanjivg_version=ja_sources.KANJIVG_VERSION,
+            pzda_commit=ko_sources.PZDA_COMMIT,
         ),
         encoding="utf-8",
     )

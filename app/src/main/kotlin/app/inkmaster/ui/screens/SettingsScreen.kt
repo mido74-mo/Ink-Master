@@ -340,7 +340,7 @@ fun SettingsScreen(
                     )
                     Spacer(Modifier.height(12.dp))
                     Text(
-                        text = "Version 0.1.0",
+                        text = "Version 0.2.0",
                         style = MaterialTheme.typography.caption,
                         color = colors.inkMuted
                     )

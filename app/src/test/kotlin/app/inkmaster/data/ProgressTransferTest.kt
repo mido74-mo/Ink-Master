@@ -35,7 +35,7 @@ class ProgressTransferTest {
             p("ja-c-n5-ichi", 2000L, 76f, language = LanguageId.JA),
             p("ko-c-ga", 3000L, 84f, language = LanguageId.KO)
         )
-        val json = ProgressTransfer.encode(items, exportedAtMillis = 50_000L, appVersion = "0.1.0")
+        val json = ProgressTransfer.encode(items, exportedAtMillis = 50_000L, appVersion = "0.2.0")
         val (summary, plan) = ProgressTransfer.decodeAndPlan(emptyList(), json)
         assertEquals(3, summary.imported)
         assertEquals(0, summary.skipped)
@@ -50,7 +50,7 @@ class ProgressTransferTest {
         val incoming = listOf(p("zh-hsk1-yi", 2000L, 92f, mastered = true))
         val (summary, plan) = ProgressTransfer.decodeAndPlan(
             existing,
-            ProgressTransfer.encode(incoming, 5000L, "0.1.0")
+            ProgressTransfer.encode(incoming, 5000L, "0.2.0")
         )
         assertEquals(1, summary.imported)
         assertEquals(0, summary.skipped)
@@ -65,7 +65,7 @@ class ProgressTransferTest {
         val incoming = listOf(p("zh-hsk1-yi", 1000L, 70f))
         val (summary, plan) = ProgressTransfer.decodeAndPlan(
             existing,
-            ProgressTransfer.encode(incoming, 5000L, "0.1.0")
+            ProgressTransfer.encode(incoming, 5000L, "0.2.0")
         )
         assertEquals(0, summary.imported)
         assertEquals(1, summary.skipped)
@@ -92,7 +92,7 @@ class ProgressTransferTest {
         val archive = ProgressTransfer.archive(
             listOf(p("z", 1L), p("a", 2L), p("m", 3L)),
             10L,
-            "0.1.0"
+            "0.2.0"
         )
         assertEquals(listOf("a", "m", "z"), archive.items.map { it.contentId })
     }

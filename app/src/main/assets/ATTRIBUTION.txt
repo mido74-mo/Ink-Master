@@ -1,45 +1,81 @@
 Ink Master — Content Attribution
 ================================
 
-Chinese character stroke medians
-------------------------------
+Mandarin (zh) character stroke medians
+--------------------------------------
 Source: hanzi-writer-data 2.0.1 (https://github.com/chanind/hanzi-writer-data),
 derived from Make Me a Hanzi (https://github.com/skishore/makemeahanzi).
 License: Arphic Public License. The full license text ships in the app assets as
 ARPHICPL.TXT, and a copy is kept upstream at
 https://github.com/skishore/makemeahanzi/blob/master/APL/english/ARPHICPL.TXT.
-Used for: Mandarin character stroke order and shape, and for the shared Hanzi
-glyphs in the Japanese JLPT N5 preview level.
+Used for: Mandarin character stroke order and shape only. Japanese and Korean
+packs do not reuse Mandarin stroke data.
 
-Mandarin vocabulary (HSK 1-4) and character references
--------------------------------------------------------
-Vocabulary: the HSK 2.0 word lists (old exclusive levels 1-4) from
+Mandarin vocabulary (HSK 1-6) and character references
+------------------------------------------------------
+Vocabulary: the HSK word lists (old exclusive levels 1-6) from
 drkameleon/complete-hsk-vocabulary at commit 7ac65bf1a6387d35f1ade478906172a19311c7f9
-(https://github.com/drkameleon/complete-hsk-vocabulary), released under the MIT
-License and carrying the HSK word lists from clem109/hsk-vocabulary. Word pinyin
-and English glosses in that dataset are derived from CC-CEDICT
-(https://cc-cedict.org/, Creative Commons Attribution-ShareAlike 4.0
-International). The full CC BY-SA 4.0 license text ships as CC-BY-SA-4.0.txt.
-Glosses longer than 120 characters are truncated in the app assets.
-Single-character readings and glosses for characters without a hand-written entry
-come from the Unicode Unihan database, version 16.0.0
+(https://github.com/drkameleon/complete-hsk-vocabulary), released under the MIT License and carrying
+word lists from clem109/hsk-vocabulary. Word pinyin and English glosses in that
+dataset are derived from CC-CEDICT (https://cc-cedict.org/, Creative Commons
+Attribution-ShareAlike 4.0 International). The full CC BY-SA 4.0 license text ships
+as CC-BY-SA-4.0.txt. Glosses longer than 120 characters are truncated
+in the app assets. Single-character readings and glosses for characters without a
+hand-written entry come from the Unicode Unihan database, version 16.0.0
 (https://www.unicode.org/Public/16.0.0/ucd/Unihan.zip), used under the
 Unicode License v3; the full license text ships as UNICODE-LICENSE.txt. Where
-Unihan lists several readings, the first (most common) is used. The 37 characters
-in the original starter levels keep their hand-written readings and meanings.
+Unihan lists several readings, the first (most common) is used. The original
+starter characters keep their hand-written readings and meanings. Mandarin
+sentences and advanced-level stories were written for this project as practice
+content; stories are flagged unreviewed until a human teacher signs off.
 
-Japanese kana and Korean Hangul strokes
----------------------------------------
-The hiragana, katakana, jamo and composed syllable strokes in the Japanese and
-Korean preview packs were hand-authored for this project as simplified practice
-approximations. They are not copied from a third-party dataset and are not
-claimed to be calligraphic reference data.
+Japanese (ja) kana, kanji, vocabulary and sentences
+---------------------------------------------------
+Vocabulary, kanji metadata and example sentences: OpenJLPT
+(https://github.com/evanclan/OpenJLPT) at commit 0d1d3410bec90bd4098a7c72de820543cb4f707c, released under
+CC BY-SA 4.0. OpenJLPT incorporates Jonathan Waller's JLPT lists (CC BY),
+JMdict/KANJIDIC2 (Electronic Dictionary Research and Development Group, CC BY-SA
+4.0) and Tatoeba example sentences (CC BY 2.0 FR; each sentence keeps its
+tatoeba_id, viewable at https://tatoeba.org/sentences/show/<tatoeba_id>). JLPT
+levels are unofficial community lists, not official JLPT classifications. The full
+CC BY-SA 4.0 license text ships as CC-BY-SA-4.0.txt and the upstream notice ships
+as OPENJLPT-NOTICE.txt. Example furigana readings are converted from OpenJLPT
+furigana markup into kana offline at build time.
+Strokes: KanjiVG release r20260714 (https://github.com/KanjiVG/kanjivg),
+CC BY-SA 3.0 (Copyright Ulrich Apel and contributors); the full license text ships
+as CC-BY-SA-3.0.txt. All Japanese kana and kanji, including the original starter
+characters, use KanjiVG strokes. Kanji that appear in OpenJLPT vocabulary or
+examples but are not on the JLPT kanji lists take their readings and glosses from
+Unihan 16.0.0; those Unihan readings are romanised in the source and are
+shown lowercase as romanised on/kun aids.
+The kana-level words and sentences and the nine advanced-level stories were written
+for this project as practice content. Stories use only kana and kanji introduced
+at the current or earlier levels and are flagged unreviewed until a human teacher
+signs off.
 
-Sentences and stories
----------------------
-The Mandarin example sentences and the stories "小明上山" and "周末去公园" were
-written for this project as practice content. The stories have NOT yet been
-reviewed by a native speaker; the app displays a pending-review note for them.
-The Mandarin levels cover the full old HSK 1-4 character and word lists, while
-the sentences and stories are curated samples rather than a complete curriculum.
-The Japanese and Korean packs remain starter previews (no stories yet).
+Korean (ko) Hangul and TOPIK content
+------------------------------------
+Vocabulary and example sentences: PZDA (https://github.com/munhkuu/pzda) at commit
+261e8ae808b743c64a29f43ec91d586ea655a4c6. PZDA's code and own writing are released under the MIT License
+(Copyright (c) 2026 Undarmaa Munkhtulkhuur); its vocabulary list derives from the
+National Institute of Korean Language (NIKL) "한국어 학습용 어휘 목록" (2003)
+under the Korea Open Government License (KOGL) Type 1. PZDA's LICENSE ships as
+PZDA-LICENSE.txt and its CREDITS.md as PZDA-CREDITS.md. PZDA course labels 12/34/56
+are mapped here to ko-topik12/ko-topik34/ko-topik56; the TOPIK 1-2/3-4/5-6 names
+are estimates based on the NIKL grade bands, not official TOPIK classifications.
+Hangul strokes: the 40 modern jamo templates and every composed syllable stroke in
+this pack were hand-authored for this project in tools/pipeline/manual_data.py as
+simplified practice approximations. They are not copied from a third-party
+dataset and are not calligraphic reference data. Readings are an algorithmic
+Revised Romanization-style letter transcription without pronunciation-change
+rules; they are labelled as romanisation and are not a pronunciation dictionary.
+The kana-level sentence starters and the six advanced-level Korean stories were
+written for this project; stories are flagged unreviewed until a human teacher
+signs off.
+
+Licence texts shipped with the app
+----------------------------------
+ARPHICPL.TXT (Arphic Public License), CC-BY-SA-4.0.txt (CC BY-SA 4.0),
+CC-BY-SA-3.0.txt (CC BY-SA 3.0), UNICODE-LICENSE.txt (Unicode License v3),
+OPENJLPT-NOTICE.txt (OpenJLPT/MIT/EDRDG/Tatoeba notice), PZDA-LICENSE.txt (MIT) and
+PZDA-CREDITS.md (NIKL/KOGL Type 1 credit statement).

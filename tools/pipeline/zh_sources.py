@@ -1,6 +1,6 @@
 """Pinned, cached Mandarin vocabulary and character-reference sources.
 
-The HSK 2.0 word lists (old exclusive levels 1-4) come from
+The HSK 2.0 word lists (old exclusive levels 1-6) come from
 `drkameleon/complete-hsk-vocabulary` at a pinned commit. Single-character readings
 and glosses for characters without a curated entry come from the Unicode Unihan
 database (pinned version). Both downloads are cached under
@@ -29,7 +29,7 @@ from normalize import PipelineError
 
 HSK_REPO = "drkameleon/complete-hsk-vocabulary"
 HSK_COMMIT = "7ac65bf1a6387d35f1ade478906172a19311c7f9"
-HSK_LEVELS = (1, 2, 3, 4)
+HSK_LEVELS = (1, 2, 3, 4, 5, 6)
 HSK_URL = "https://raw.githubusercontent.com/{repo}/{commit}/wordlists/exclusive/old/{level}.json"
 
 UNIHAN_VERSION = "16.0.0"
@@ -153,3 +153,69 @@ def load_unihan(*, raw_dir: Path = DEFAULT_RAW, offline: bool = False) -> dict[s
     if not readings:
         raise PipelineError(f"Unihan cache {path} has no kMandarin/kDefinition entries")
     return readings
+
+
+def parse_unihan_japanese(text: str) -> dict[str, dict[str, Any]]:
+    """Extract Japanese on/kun readings and the definition gloss per character.
+
+    Unihan stores kJapaneseOn/kJapaneseKun as space-separated uppercase romanised
+    readings (e.g. ``UN`` or ``IU``). They are kept as lists here so callers can
+    format them for display. Only characters with a kDefinition and at least one
+    Japanese reading are returned.
+    """
+    on: dict[str, list[str]] = {}
+    kun: dict[str, list[str]] = {}
+    definitions: dict[str, str] = {}
+    for line in text.splitlines():
+        if not line or line.startswith("#"):
+            continue
+        parts = line.split("\t", 2)
+        if len(parts) != 3:
+            continue
+        codepoint, field, value = parts
+        if not codepoint.startswith("U+"):
+            continue
+        try:
+            ch = chr(int(codepoint[2:], 16))
+        except ValueError:
+            continue
+        if field == "kJapaneseOn":
+            on[ch] = [v for v in value.split() if v]
+        elif field == "kJapaneseKun":
+            kun[ch] = [v for v in value.split() if v]
+        elif field == "kDefinition":
+            definitions[ch] = value.strip()
+    out: dict[str, dict[str, Any]] = {}
+    for ch in sorted(set(on) | set(kun)):
+        definition = definitions.get(ch)
+        if not definition:
+            continue
+        out[ch] = {
+            "onyomi": on.get(ch, []),
+            "kunyomi": kun.get(ch, []),
+            "meaning": definition,
+        }
+    return out
+
+
+def load_unihan_japanese(
+    *, raw_dir: Path = DEFAULT_RAW, offline: bool = False
+) -> dict[str, dict[str, Any]]:
+    """Load the pinned Unihan archive and return char -> Japanese readings/gloss."""
+    url = UNIHAN_URL.format(version=UNIHAN_VERSION)
+    path = Path(raw_dir) / "unihan" / "Unihan.zip"
+    raw = _fetch(url, path, offline=offline)
+    try:
+        with zipfile.ZipFile(io.BytesIO(raw)) as archive:
+            text = archive.read("Unihan_Readings.txt").decode("utf-8")
+    except (zipfile.BadZipFile, KeyError, UnicodeDecodeError) as exc:
+        raise PipelineError(f"Unihan cache {path} is invalid: {exc}") from exc
+    readings = parse_unihan_japanese(text)
+    if not readings:
+        raise PipelineError(f"Unihan cache {path} has no kJapaneseOn/kJapaneseKun entries")
+    return readings
+
+
+# Public alias used by the newer source loaders so the download/cache logic lives
+# in one place.
+fetch_cached = _fetch

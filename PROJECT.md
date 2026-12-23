@@ -1,6 +1,6 @@
 # Ink Master — Project Package
 
-An offline Android app for learning to handwrite Mandarin, Japanese, and Korean. The authoritative product spec is [`Chinese Handwriting App - PRD.md`](Chinese%20Handwriting%20App%20-%20PRD.md). **A first runnable build (v0.1.0) now exists** — see "Implementation status" below.
+An offline Android app for learning to handwrite Mandarin, Japanese, and Korean. The authoritative product spec is [`Chinese Handwriting App - PRD.md`](Chinese%20Handwriting%20App%20-%20PRD.md). **The current runnable build is v0.2.0** — see "Implementation status" below.
 
 ---
 
@@ -16,21 +16,25 @@ An offline Android app for learning to handwrite Mandarin, Japanese, and Korean.
 | Design system | Done + implemented | `docs/05-design-system.md`, `app/src/main/kotlin/app/inkmaster/ui/theme/` |
 | Visual mockups | Done | [`design/mockups.html`](design/mockups.html) + light/dark PNGs |
 | Decisions | **Accepted 2026-12-21** | `docs/DECISIONS.md` — D1–D10 with as-built deviations |
-| Implementation | First build green | `./gradlew :app:assembleDebug` → APK; 75 app + 78 domain + 23 pipeline tests green |
+| Implementation | v0.2.0 build green | `./gradlew :app:assembleDebug` → APK; app + domain + 38 pipeline tests green (full target content for zh/ja/ko) |
 
 ---
 
-## Implementation status (v0.1.0, updated 2026-12-22)
+## Implementation status (v0.2.0, updated 2026-12-23)
 
 What runs today, all offline, no network permission:
 
 - **Core loop**: drawing canvas with ghost character (full/faint/hidden), grid, hint replay, per-stroke DTW scoring (shape, direction, start, end, position, turn), order enforcement, explainable verdicts, haptic + visual feedback.
-- **Content**: Mandarin now covers old HSK 1–4 — 4 levels (`HSK 1`–`HSK 4`), 1,072 characters, 1,210 words, 21 sentences, 2 stories (one each at `zh-hsk3`/`zh-hsk4`, pending human review); starter IDs preserved. Japanese (kana + N5 preview, 20 characters) and Korean (Hangul basics + TOPIK 1 preview, 18 characters) remain starter packs with words/sentences but no stories. Hanzi stroke data from Make Me a Hanzi / hanzi-writer-data (Arphic license); HSK 2.0 word lists from `drkameleon/complete-hsk-vocabulary` (MIT, CC-CEDICT-derived definitions under CC BY-SA 4.0); Unihan 16.0.0 readings/glosses (Unicode License v3); kana/jamo hand-authored.
+- **Content**: full target level ladders now ship for all three languages, with starter character/word/sentence IDs preserved.
+  - **Mandarin (zh)**: old HSK 1–6 — 6 levels, 2,632 characters, 5,007 words, 56 sentences, 12 stories (3 each at `zh-hsk3`–`zh-hsk6`, pending human review).
+  - **Japanese (ja)**: kana plus JLPT N5–N1 — 6 levels, 2,775 characters (all 185 KanjiVG kana + JLPT kanji), 7,704 words, 9,604 sentences (including 9,000+ Tatoeba examples with furigana), 9 stories (3 each at `ja-n3`–`ja-n1`, pending human review).
+  - **Korean (ko)**: Hangul basics plus TOPIK 1–6 — 4 levels, 1,127 characters (40 modern jamo + Hangul syllables with authored stroke paths), 5,544 words, 5,784 sentences, 6 stories (3 each at `ko-topik34`/`ko-topik56`, pending human review).
+  - **Sources**: Hanzi stroke medians from Make Me a Hanzi / hanzi-writer-data (Arphic license); HSK word lists from `drkameleon/complete-hsk-vocabulary` (MIT, CC-CEDICT-derived definitions under CC BY-SA 4.0); Unihan 16.0.0 readings/glosses (Unicode License v3); Japanese vocabulary/kanji/sentences from OpenJLPT (CC BY-SA 4.0, including Tatoeba CC BY 2.0 FR examples) and strokes from KanjiVG (CC BY-SA 3.0); Korean vocabulary/examples from PZDA/NIKL (KOGL Type 1) with hand-authored jamo/syllable strokes and algorithmic romanisation. License texts and notices ship in app assets.
 - **Screens**: Onboarding (with touch calibration), Home, Level detail (characters/words/sentences/stories; lazy lists for hundreds of rows), Character practice, Sentence practice, Story reader + writer, Progress (goal, streak, accuracy chart, heatmap, weakest characters), Settings (language, tolerance, hints, reading aids, theme, text scale, reduce motion, left-handed, assist mode, calibration, export/import, reset), Attribution.
 - **Assist mode** (accessibility): larger tolerances, smoothed input, explicit Accept tool; assisted traces count as practice but never grant mastery.
 - **Data**: per-language SQLite progress + attempt history, SharedPreferences settings, JSON export/import that never rolls progress back.
 
-Known gaps, honestly stated: the scoring golden corpus exists (20 characters × 5 synthetic variants; 98.25% accuracy, 2.19% false accepts, 0% false rejects) but is simulated from stroke medians, not recorded human traces, and on-device latency is unmeasured (G3 yellow); HSK 5–6, full JLPT/TOPIK sets, ≥3 stories per advanced level, and human story review are not shipped (G2); no device/emulator so nothing is verified on real hardware (G4/G5 on-device items); ja/ko remain previews with no stories; fonts use the system Noto fallback rather than bundled subsets.
+Known gaps, honestly stated: the scoring golden corpus exists (20 characters × 5 synthetic variants; 98.25% accuracy, 2.19% false accepts, 0% false rejects) but is simulated from stroke medians, not recorded human traces, and on-device latency is unmeasured (G3 yellow); all 27 stories are flagged unreviewed until a human teacher signs off, and no pinned-corpus token-coverage report exists yet (G2 yellow); no device/emulator so nothing is verified on real hardware (G4/G5 on-device items); fonts use the system Noto fallback rather than bundled subsets (D6 deferred). Japanese and Korean first-pass readings are generated aids (furigana converted from OpenJLPT markup; Korean algorithmic Revised Romanization without pronunciation-change rules) rather than hand-checked pronunciation.
 
 Build & test (portable JDK 21 + Android SDK are already configured via `gradle.properties`/`local.properties`):
 

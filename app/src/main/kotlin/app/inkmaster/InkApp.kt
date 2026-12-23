@@ -175,7 +175,7 @@ private fun InkAppContent(
             val json = ProgressTransfer.encode(
                 items = container.progress.getAllLanguages(),
                 exportedAtMillis = System.currentTimeMillis(),
-                appVersion = "0.1.0"
+                appVersion = "0.2.0"
             )
             val output = context.contentResolver.openOutputStream(uri, "wt")
                 ?: error("Could not open file")
