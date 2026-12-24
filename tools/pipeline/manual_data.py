@@ -16,9 +16,11 @@ Stroke = list[Point]
 
 
 def _circle(cx: float, cy: float, rx: float, ry: float, n: int = 20, start: float = -math.pi / 2) -> list[Point]:
+    """Circle drawn counterclockwise on screen from the top (standard ㅇ order)."""
     pts: list[Point] = []
     for i in range(n + 1):
-        t = start + 2 * math.pi * i / n
+        # Screen y grows downward, so decreasing the angle moves top -> left -> bottom -> right.
+        t = start - 2 * math.pi * i / n
         pts.append([round(cx + rx * math.cos(t), 4), round(cy + ry * math.sin(t), 4)])
     return pts
 
@@ -30,11 +32,11 @@ JAMO: dict[str, list[Stroke]] = {
     "ㄴ": [[[0.22, 0.18], [0.22, 0.5], [0.22, 0.8], [0.55, 0.8], [0.84, 0.8]]],
     "ㄷ": [
         [[0.2, 0.24], [0.55, 0.22], [0.82, 0.24]],
-        [[0.82, 0.24], [0.8, 0.55], [0.82, 0.8], [0.5, 0.8], [0.2, 0.8]],
+        [[0.2, 0.24], [0.22, 0.52], [0.2, 0.8], [0.82, 0.8]],
     ],
     "ㄹ": [
-        [[0.2, 0.22], [0.55, 0.22], [0.82, 0.22]],
-        [[0.82, 0.22], [0.8, 0.52], [0.52, 0.52], [0.2, 0.52]],
+        [[0.2, 0.22], [0.55, 0.22], [0.82, 0.22], [0.82, 0.52]],
+        [[0.2, 0.52], [0.55, 0.52], [0.82, 0.52]],
         [[0.2, 0.52], [0.22, 0.8], [0.55, 0.8], [0.82, 0.8]],
     ],
     "ㅁ": [
@@ -45,7 +47,7 @@ JAMO: dict[str, list[Stroke]] = {
     "ㅇ": [_circle(0.5, 0.52, 0.27, 0.28)],
     "ㅂ": [
         [[0.24, 0.22], [0.24, 0.52], [0.24, 0.82]],
-        [[0.24, 0.22], [0.55, 0.22], [0.78, 0.22], [0.78, 0.82]],
+        [[0.78, 0.22], [0.78, 0.52], [0.78, 0.82]],
         [[0.24, 0.52], [0.55, 0.52], [0.78, 0.52]],
         [[0.24, 0.82], [0.55, 0.82], [0.78, 0.82]],
     ],
@@ -133,12 +135,16 @@ JAMO.update({
     "ㅆ": _double_consonant("ㅅ"),
     "ㅉ": _double_consonant("ㅈ"),
     "ㅋ": _with_bar("ㄱ", 0.52),
-    "ㅌ": _with_bar("ㄷ", 0.52),
+    "ㅌ": [
+        [[0.2, 0.24], [0.55, 0.22], [0.82, 0.24]],
+        [[0.2, 0.52], [0.55, 0.52], [0.82, 0.52]],
+        [[0.2, 0.24], [0.22, 0.52], [0.2, 0.8], [0.82, 0.8]],
+    ],
     "ㅍ": [
         [[0.18, 0.26], [0.5, 0.25], [0.82, 0.26]],
-        [[0.18, 0.78], [0.5, 0.78], [0.82, 0.78]],
         [[0.32, 0.26], [0.32, 0.52], [0.32, 0.78]],
         [[0.68, 0.26], [0.68, 0.52], [0.68, 0.78]],
+        [[0.18, 0.78], [0.5, 0.78], [0.82, 0.78]],
     ],
     "ㅊ": [
         [[0.42, 0.1], [0.5, 0.16], [0.58, 0.1]],
@@ -305,10 +311,11 @@ def compose_syllable(syllable: str) -> list[Stroke]:
     return strokes
 
 
-# Algorithmic Revised Romanization-style letter transcription. It maps each
-# jamo to its standard RR letter value without applying pronunciation-change
-# rules (assimilation, liaison, tensification), so it is a reading aid, not a
-# pronunciation dictionary. The app labels it as romanization.
+# Revised Romanization of Korean, applying the standard pronunciation-change
+# rules to Hangul syllables: liaison (including ㅆ before a vowel), final
+# neutralisation, nasalisation, ㄹ assimilation, palatalisation, aspiration and
+# ㅎ deletion. Tensification is not written, as in the official system. It is a
+# pronunciation-based reading aid, not a hand-checked pronunciation dictionary.
 _INITIAL_RR = {
     "ㄱ": "g", "ㄲ": "kk", "ㄴ": "n", "ㄷ": "d", "ㄸ": "tt", "ㄹ": "r",
     "ㅁ": "m", "ㅂ": "b", "ㅃ": "pp", "ㅅ": "s", "ㅆ": "ss", "ㅇ": "",
@@ -329,20 +336,220 @@ _FINAL_RR = {
     "ㅌ": "t", "ㅍ": "p", "ㅎ": "t",
 }
 
+# Final clusters as (first jamo kept in the coda, second jamo that moves or
+# combines with the next onset).
+_CLUSTER_SPLIT = {
+    "ㄳ": ("ㄱ", "ㅅ"), "ㄵ": ("ㄴ", "ㅈ"), "ㄶ": ("ㄴ", "ㅎ"),
+    "ㄺ": ("ㄹ", "ㄱ"), "ㄻ": ("ㄹ", "ㅁ"), "ㄼ": ("ㄹ", "ㅂ"),
+    "ㄽ": ("ㄹ", "ㅅ"), "ㄾ": ("ㄹ", "ㅌ"), "ㄿ": ("ㄹ", "ㅍ"),
+    "ㅀ": ("ㄹ", "ㅎ"), "ㅄ": ("ㅂ", "ㅅ"),
+}
+# Representative (neutralised) sound of a coda.
+_FINAL_NEUTRAL = {
+    "": "", "ㄱ": "ㄱ", "ㄲ": "ㄱ", "ㅋ": "ㄱ", "ㄳ": "ㄱ", "ㄺ": "ㄱ",
+    "ㄴ": "ㄴ", "ㄵ": "ㄴ", "ㄶ": "ㄴ",
+    "ㄷ": "ㄷ", "ㅅ": "ㄷ", "ㅆ": "ㄷ", "ㅈ": "ㄷ", "ㅊ": "ㄷ",
+    "ㅌ": "ㄷ", "ㅎ": "ㄷ",
+    "ㄹ": "ㄹ", "ㄼ": "ㄹ", "ㄽ": "ㄹ", "ㄾ": "ㄹ", "ㅀ": "ㄹ",
+    "ㅁ": "ㅁ", "ㄻ": "ㅁ",
+    "ㅂ": "ㅂ", "ㅍ": "ㅂ", "ㄿ": "ㅂ", "ㅄ": "ㅂ",
+    "ㅇ": "ㅇ",
+}
+_NEUTRAL_KO = {"ㄱ": "k", "ㄴ": "n", "ㄷ": "t", "ㄹ": "l", "ㅁ": "m", "ㅂ": "p", "ㅇ": "ng"}
+# Coda consonant plus following ㅎ -> aspirated onset (ㅅ becomes ㅌ, as in
+# 못하다 -> motada); ㅎ + following consonant -> aspirated (놓고 -> noko).
+_TO_ASPIRATED = {
+    "ㄱ": "ㅋ", "ㄲ": "ㅋ", "ㅋ": "ㅋ", "ㄷ": "ㅌ", "ㅅ": "ㅌ", "ㅆ": "ㅌ",
+    "ㅈ": "ㅊ", "ㅊ": "ㅊ", "ㅌ": "ㅌ", "ㅂ": "ㅍ", "ㅍ": "ㅍ",
+}
+_H_ASPIRATES_ONSET = {"ㄱ": "ㅋ", "ㄷ": "ㅌ", "ㅈ": "ㅊ", "ㅂ": "ㅍ"}
+
+
+def _decompose_hangul(ch: str) -> tuple[str, str, str] | None:
+    code = ord(ch) - 0xAC00
+    if not 0 <= code < 11172:
+        return None
+    return (
+        HANGUL_CONSONANTS[code // 588],
+        HANGUL_VOWELS[(code % 588) // 28],
+        FINAL_JAMO[code % 28],
+    )
+
+
+def _neutral(coda: str) -> str:
+    return _FINAL_NEUTRAL.get(coda, coda)
+
+
+def _resolve_pair(syllable: tuple[str, str, str], coda: str, onset: str,
+                  next_vowel: str) -> tuple[str, str, bool]:
+    """Return (new coda, new onset, hard-l) for a coda before the next onset.
+
+    ``hard-l`` marks an onset ㄹ that came from ㄴ+ㄹ or ㄹ+ㄹ assimilation and
+    is written ``l`` (신라 -> silla) instead of ``r``.
+    """
+    if coda == "":
+        return "", onset, False
+    is_balp = syllable == ("ㅂ", "ㅏ", "ㄼ")  # 밟- is pronounced with ㅂ before consonants
+
+    if onset == "ㅇ":
+        if coda == "":
+            return "", "ㅇ", False
+        # Palatalisation: ㄷ/ㅌ + 이 -> 지/치 (같이 -> gachi).
+        if next_vowel == "ㅣ" and coda in ("ㄷ", "ㅌ"):
+            return "", ("ㅈ" if coda == "ㄷ" else "ㅊ"), False
+        # ㅎ is silent before a vowel; a preceding ㄴ/ㄹ moves into the onset
+        # (좋아 -> joa, 많아 -> mana, 싫어 -> sireo).
+        if coda == "ㅎ":
+            return "", "ㅇ", False
+        if coda == "ㄶ":
+            return "", "ㄴ", False
+        if coda == "ㅀ":
+            return "", "ㄹ", False
+        # Liaison: the coda (or the second half of a cluster) becomes the onset.
+        if coda in _CLUSTER_SPLIT:
+            head, tail = _CLUSTER_SPLIT[coda]
+            if tail == "ㅎ":
+                return "", head, False
+            return head, tail, False
+        if coda == "ㅇ":
+            return "ㅇ", "ㅇ", False
+        if coda == "ㄹ":
+            return "", "ㄹ", False
+        return "", coda, False
+
+    if is_balp and onset not in ("ㅎ",):
+        coda = "ㅂ"  # 밟다 bapda, 밟는 bamneun, 밟아 balba is handled above
+
+    if onset == "ㄴ":
+        # ㅎ before ㄴ disappears (놓는 -> nonneun); clusters reduce first.
+        if coda == "ㅎ":
+            return "ㄴ", "ㄴ", False
+        if coda == "ㄶ":
+            return "ㄴ", "ㄴ", False
+        if coda == "ㅀ":
+            return "ㄹ", "ㄹ", True
+        coda = _neutral(coda)
+        if coda == "ㄹ":  # ㄹ+ㄴ -> ㄹㄹ
+            return "ㄹ", "ㄹ", True
+        if coda == "ㄱ":
+            return "ㅇ", "ㄴ", False
+        if coda == "ㄷ":
+            return "ㄴ", "ㄴ", False
+        if coda == "ㅂ":
+            return "ㅁ", "ㄴ", False
+        return coda, "ㄴ", False
+
+    if onset == "ㅁ":
+        if coda == "ㅎ":
+            return "ㅁ", "ㅁ", False
+        if coda == "ㄶ":
+            return "ㄴ", "ㅁ", False
+        if coda == "ㅀ":
+            return "ㄹ", "ㅁ", False
+        coda = _neutral(coda)
+        if coda == "ㄱ":
+            return "ㅇ", "ㅁ", False
+        if coda == "ㄷ":
+            return "ㄴ", "ㅁ", False
+        if coda == "ㅂ":
+            return "ㅁ", "ㅁ", False
+        return coda, "ㅁ", False
+
+    if onset == "ㄹ":
+        if coda == "ㅎ":
+            return "", "ㄹ", False
+        if coda == "ㄶ":
+            return "ㄴ", "ㄴ", False
+        if coda == "ㅀ":
+            return "ㄹ", "ㄹ", True
+        coda = _neutral(coda)
+        if coda in ("ㄴ", "ㄹ"):  # ㄴ+ㄹ / ㄹ+ㄹ -> ll (신라 -> silla)
+            return "ㄹ", "ㄹ", True
+        if coda == "ㄱ":  # 독립 -> dongnip
+            return "ㅇ", "ㄴ", False
+        if coda == "ㄷ":
+            return "ㄴ", "ㄴ", False
+        if coda == "ㅂ":  # 협력 -> hyeomnyeok
+            return "ㅁ", "ㄴ", False
+        if coda in ("ㅁ", "ㅇ"):  # 담력 -> damnyeok, 강력 -> gangnyeok
+            return coda, "ㄴ", False
+        return coda, "ㄴ", False
+
+    if onset == "ㅎ":
+        # ㄷ/ㅌ + 히 -> 치 (굳히다 -> guchida).
+        if next_vowel == "ㅣ" and coda in ("ㄷ", "ㅌ"):
+            return "", "ㅊ", False
+        if coda in _CLUSTER_SPLIT:
+            head, tail = _CLUSTER_SPLIT[coda]
+            if tail == "ㅎ":
+                return head, "ㅇ", False
+            if tail in _TO_ASPIRATED:
+                # 밝히다 -> balkida, 넓히다 -> neolpida, 앉히다 -> anchida.
+                return head, _TO_ASPIRATED[tail], False
+            return head, "ㅎ", False
+        if coda == "ㅎ":
+            return "", "ㅇ", False
+        if coda in _TO_ASPIRATED:
+            # 축하 -> chuka, 맏형 -> mateong, 맞히다 -> machida, 잡히다 -> japida.
+            return "", _TO_ASPIRATED[coda], False
+        return coda, "ㅎ", False  # 전화 jeonhwa, 실학 silhak
+
+    # Any other consonant onset.
+    if coda == "ㅎ":
+        # 좋다 -> jota, 놓고 -> noko, 놓지 -> nochi; before ㅅ the ㅎ drops (좋소 -> joso).
+        return "", _H_ASPIRATES_ONSET.get(onset, onset), False
+    if coda == "ㄶ":
+        return "ㄴ", _H_ASPIRATES_ONSET.get(onset, onset), False  # 많다 -> manta
+    if coda == "ㅀ":
+        return "ㄹ", _H_ASPIRATES_ONSET.get(onset, onset), False  # 싫다 -> silta
+    if coda == "ㄺ" and onset == "ㄱ":
+        # 읽고 -> ilgo (tensification is not written).
+        return "ㄹ", "ㄱ", False
+    return _neutral(coda), onset, False
+
+
+def _romanize_run(run: list[tuple[str, str, str]]) -> str:
+    codas = [s[2] for s in run]
+    onsets = [s[0] for s in run]
+    hard_l = [False] * len(run)
+    for i in range(len(run) - 1):
+        new_coda, new_onset, hard = _resolve_pair(
+            run[i], codas[i], onsets[i + 1], run[i + 1][1]
+        )
+        codas[i] = new_coda
+        onsets[i + 1] = new_onset
+        hard_l[i + 1] = hard
+    # Word-final codas are neutralised.
+    codas[-1] = _neutral(codas[-1])
+    out: list[str] = []
+    for (_, vowel, _), onset, coda, hard in zip(run, onsets, codas, hard_l):
+        initial = "l" if (hard and onset == "ㄹ") else _INITIAL_RR[onset]
+        final = _NEUTRAL_KO[_neutral(coda)] if coda else ""
+        out.append(initial + _VOWEL_RR[vowel] + final)
+    return "".join(out)
+
 
 def romanize_hangul(text: str) -> str:
-    """Romanize Hangul syllables letter-by-letter; non-Hangul text is unchanged."""
+    """Romanize Hangul with Revised Romanization sound-change rules.
+
+    Non-Hangul characters (spaces, punctuation, digits) are left unchanged and
+    break phonological contact between runs of syllables.
+    """
     out: list[str] = []
+    run: list[tuple[str, str, str]] = []
     for ch in text:
-        code = ord(ch) - 0xAC00
-        if 0 <= code < 11172:
-            initial = HANGUL_CONSONANTS[code // 588]
-            vowel = HANGUL_VOWELS[(code % 588) // 28]
-            final = FINAL_JAMO[code % 28]
-            out.append(_INITIAL_RR[initial] + _VOWEL_RR[vowel] + _FINAL_RR[final])
-        else:
+        syllable = _decompose_hangul(ch)
+        if syllable is None:
+            if run:
+                out.append(_romanize_run(run))
+                run = []
             out.append(ch)
+        else:
+            run.append(syllable)
+    if run:
+        out.append(_romanize_run(run))
     return "".join(out)
+
 
 # --- Japanese kana (original preview approximations, unit box) --------------
 

@@ -328,6 +328,187 @@ class ManualDataTests(unittest.TestCase):
         # Non-Hangul text (punctuation, spaces) is left untouched.
         self.assertEqual(manual_data.romanize_hangul("사과."), "sagwa.")
 
+    def test_romanize_hangul_revised_romanization_required_examples(self):
+        # Required Phase 2 examples: ㅆ liaison, nasalization, ㄹ assimilation,
+        # palatalization and ㅎ deletion.
+        self.assertEqual(manual_data.romanize_hangul("왔어요"), "wasseoyo")
+        self.assertEqual(manual_data.romanize_hangul("습니다"), "seumnida")
+        self.assertEqual(manual_data.romanize_hangul("한국말"), "hangungmal")
+        self.assertEqual(manual_data.romanize_hangul("학년"), "hangnyeon")
+        self.assertEqual(manual_data.romanize_hangul("신라"), "silla")
+        self.assertEqual(manual_data.romanize_hangul("같이"), "gachi")
+        self.assertEqual(manual_data.romanize_hangul("좋아"), "joa")
+
+    def test_romanize_hangul_ss_before_vowel_and_liaison(self):
+        self.assertEqual(manual_data.romanize_hangul("있어요"), "isseoyo")
+        self.assertEqual(manual_data.romanize_hangul("했어요"), "haesseoyo")
+        self.assertEqual(manual_data.romanize_hangul("꽃이"), "kkochi")
+        self.assertEqual(manual_data.romanize_hangul("옷이"), "osi")
+        self.assertEqual(manual_data.romanize_hangul("없어"), "eopseo")
+        self.assertEqual(manual_data.romanize_hangul("앉아"), "anja")
+        self.assertEqual(manual_data.romanize_hangul("읽어"), "ilgeo")
+        self.assertEqual(manual_data.romanize_hangul("물이"), "muri")
+        self.assertEqual(manual_data.romanize_hangul("값"), "gap")
+        self.assertEqual(manual_data.romanize_hangul("닭"), "dak")
+
+    def test_romanize_hangul_nasalization_and_rieul_assimilation(self):
+        self.assertEqual(manual_data.romanize_hangul("국민"), "gungmin")
+        self.assertEqual(manual_data.romanize_hangul("입니다"), "imnida")
+        self.assertEqual(manual_data.romanize_hangul("독립"), "dongnip")
+        self.assertEqual(manual_data.romanize_hangul("협력"), "hyeomnyeok")
+        self.assertEqual(manual_data.romanize_hangul("칼날"), "kallal")
+        self.assertEqual(manual_data.romanize_hangul("물리"), "mulli")
+
+    def test_romanize_hangul_palatalization(self):
+        self.assertEqual(manual_data.romanize_hangul("굳이"), "guji")
+        self.assertEqual(manual_data.romanize_hangul("해돋이"), "haedoji")
+        self.assertEqual(manual_data.romanize_hangul("밭이"), "bachi")
+        self.assertEqual(manual_data.romanize_hangul("굳히다"), "guchida")
+        self.assertEqual(manual_data.romanize_hangul("앉히다"), "anchida")
+
+    def test_romanize_hangul_h_changes(self):
+        self.assertEqual(manual_data.romanize_hangul("좋다"), "jota")
+        self.assertEqual(manual_data.romanize_hangul("놓고"), "noko")
+        self.assertEqual(manual_data.romanize_hangul("놓지"), "nochi")
+        self.assertEqual(manual_data.romanize_hangul("많다"), "manta")
+        self.assertEqual(manual_data.romanize_hangul("많아"), "mana")
+        self.assertEqual(manual_data.romanize_hangul("싫다"), "silta")
+        self.assertEqual(manual_data.romanize_hangul("싫어"), "sireo")
+        self.assertEqual(manual_data.romanize_hangul("축하"), "chuka")
+        self.assertEqual(manual_data.romanize_hangul("전화"), "jeonhwa")
+        self.assertEqual(manual_data.romanize_hangul("좋아요!"), "joayo!")
+
+    # --- Stroke count, order, and direction for the basic jamo --------------
+
+    def test_jamo_stroke_counts(self):
+        expected = {
+            "ㄱ": 1, "ㄴ": 1, "ㄷ": 2, "ㄹ": 3, "ㅁ": 3, "ㅂ": 4,
+            "ㅅ": 2, "ㅇ": 1, "ㅈ": 3, "ㅎ": 3, "ㅏ": 2, "ㅣ": 1,
+            "ㄲ": 2, "ㄸ": 4, "ㅃ": 8, "ㅆ": 4, "ㅉ": 6,
+            "ㅋ": 2, "ㅌ": 3, "ㅍ": 4, "ㅊ": 4,
+        }
+        for jamo, count in expected.items():
+            self.assertEqual(len(manual_data.JAMO[jamo]), count, f"stroke count for {jamo}")
+
+    def test_jamo_strokes_in_unit_box(self):
+        for jamo in manual_data.HANGUL_CONSONANTS + manual_data.HANGUL_VOWELS:
+            for stroke in manual_data.JAMO[jamo]:
+                self.assertGreaterEqual(len(stroke), 2, jamo)
+                for x, y in stroke:
+                    self.assertTrue(0.0 <= x <= 1.0 and 0.0 <= y <= 1.0, (jamo, x, y))
+
+    def test_digeut_down_left_side_not_right(self):
+        # ㄷ stroke 2 must start on the left (x near 0.2) and go right along the bottom.
+        strokes = manual_data.JAMO["ㄷ"]
+        self.assertEqual(len(strokes), 2)
+        s2 = strokes[1]
+        self.assertLess(s2[0][0], 0.4, f"ㄷ stroke 2 should start on the left, got x={s2[0][0]}")
+        self.assertGreater(s2[-1][0], 0.6, f"ㄷ stroke 2 should end on the right, got x={s2[-1][0]}")
+        # Bottom runs left-to-right: last point should be bottom-right.
+        self.assertGreater(s2[-1][1], 0.6, f"ㄷ stroke 2 should end at the bottom, got y={s2[-1][1]}")
+
+    def test_tieut_top_then_middle_then_bottom_left(self):
+        # ㅌ: (1) top horizontal; (2) middle horizontal; (3) down left + right along bottom.
+        strokes = manual_data.JAMO["ㅌ"]
+        self.assertEqual(len(strokes), 3)
+        # Stroke 1: top horizontal (y near 0.24, x increasing)
+        s1 = strokes[0]
+        self.assertLess(s1[0][1], 0.3, f"ㅌ stroke 1 should be at the top, got y={s1[0][1]}")
+        self.assertGreater(s1[-1][0] - s1[0][0], 0.4, f"ㅌ stroke 1 should span horizontally")
+        # Stroke 2: middle horizontal (y near 0.52)
+        s2 = strokes[1]
+        self.assertTrue(0.45 < s2[0][1] < 0.6, f"ㅌ stroke 2 should be in the middle, got y={s2[0][1]}")
+        # Stroke 3: starts on the left side (down left, right along bottom)
+        s3 = strokes[2]
+        self.assertLess(s3[0][0], 0.4, f"ㅌ stroke 3 should start on the left, got x={s3[0][0]}")
+        self.assertGreater(s3[-1][0], 0.6, f"ㅌ stroke 3 should end on the right, got x={s3[-1][0]}")
+
+    def test_bieup_open_top(self):
+        # ㅂ: (1) left vertical; (2) right vertical; (3) middle horizontal; (4) bottom horizontal.
+        # The top stays OPEN — no stroke connects top-left to top-right.
+        strokes = manual_data.JAMO["ㅂ"]
+        self.assertEqual(len(strokes), 4)
+        # Stroke 1: left vertical (x near 0.24, top to bottom)
+        s1 = strokes[0]
+        self.assertLess(s1[0][0], 0.3, f"ㅂ stroke 1 should be left vertical, got x={s1[0][0]}")
+        self.assertLess(s1[0][1], s1[-1][1], f"ㅂ stroke 1 should go top to bottom")
+        # Stroke 2: right vertical (x near 0.78, top to bottom)
+        s2 = strokes[1]
+        self.assertGreater(s2[0][0], 0.6, f"ㅂ stroke 2 should be right vertical, got x={s2[0][0]}")
+        self.assertLess(s2[0][1], s2[-1][1], f"ㅂ stroke 2 should go top to bottom")
+        # No top horizontal: max y of strokes 1 and 2 start points should be the top (~0.22),
+        # but no stroke should connect x=0.24 to x=0.78 at y~0.22.
+        top_y = 0.22
+        for stroke in strokes:
+            for i in range(len(stroke) - 1):
+                x1, y1 = stroke[i]
+                x2, y2 = stroke[i + 1]
+                if abs(y1 - top_y) < 0.05 and abs(y2 - top_y) < 0.05:
+                    # A horizontal segment at the top level connecting left to right would close the top.
+                    self.assertFalse(min(x1, x2) < 0.4 and max(x1, x2) > 0.6,
+                                     f"ㅂ top should stay OPEN, found segment {stroke[i]}->{stroke[i+1]}")
+
+    def test_pieup_top_then_left_then_right_then_bottom(self):
+        # ㅍ: (1) top horizontal; (2) left vertical; (3) right vertical; (4) bottom horizontal.
+        strokes = manual_data.JAMO["ㅍ"]
+        self.assertEqual(len(strokes), 4)
+        # Stroke 1: top horizontal
+        s1 = strokes[0]
+        self.assertLess(s1[0][1], 0.3, f"ㅍ stroke 1 should be at the top, got y={s1[0][1]}")
+        # Stroke 2: left vertical (x near 0.32)
+        s2 = strokes[1]
+        self.assertLess(s2[0][0], 0.4, f"ㅍ stroke 2 should be left vertical, got x={s2[0][0]}")
+        # Stroke 3: right vertical (x near 0.68)
+        s3 = strokes[2]
+        self.assertGreater(s3[0][0], 0.5, f"ㅍ stroke 3 should be right vertical, got x={s3[0][0]}")
+        # Stroke 4: bottom horizontal
+        s4 = strokes[3]
+        self.assertGreater(s4[0][1], 0.6, f"ㅍ stroke 4 should be at the bottom, got y={s4[0][1]}")
+
+    def test_derived_double_and_compound_jamo_use_fixed_bases(self):
+        # ㄸ is two ㄷ templates side by side; its second ㄷ copy must keep the
+        # fixed left-side descent and left-to-right bottom.
+        ttu = manual_data.JAMO["ㄸ"]
+        self.assertEqual(len(ttu), len(manual_data.JAMO["ㄷ"]) * 2)
+        right_copy = ttu[len(ttu) // 2:]
+        self.assertLess(right_copy[1][0][0], right_copy[1][-1][0],
+                        "ㄸ second ㄷ copy should go left-to-right along the bottom")
+        # ㅃ is two open-top ㅂ templates side by side (8 strokes, no top bar).
+        ppu = manual_data.JAMO["ㅃ"]
+        self.assertEqual(len(ppu), 8)
+        # ㅄ, ㄼ, ㄾ, ㄿ compose from the fixed ㅂ/ㅌ/ㅍ templates in that order.
+        self.assertEqual(manual_data.FINAL_COMPONENTS["ㅄ"], ("ㅂ", "ㅅ"))
+        self.assertEqual(manual_data.FINAL_COMPONENTS["ㄼ"], ("ㄹ", "ㅂ"))
+        self.assertEqual(manual_data.FINAL_COMPONENTS["ㄾ"], ("ㄹ", "ㅌ"))
+        self.assertEqual(manual_data.FINAL_COMPONENTS["ㄿ"], ("ㄹ", "ㅍ"))
+
+    def test_ieung_circle_is_counterclockwise_from_top(self):
+        # ㅇ starts at the top and moves left first (counterclockwise on screen).
+        circle = manual_data.JAMO["ㅇ"][0]
+        top = circle[0]
+        self.assertAlmostEqual(top[0], 0.5, places=1)
+        self.assertLess(top[1], 0.35)
+        left = circle[len(circle) // 4]
+        self.assertLess(left[0], 0.35, "ㅇ should move left from the top (counterclockwise)")
+
+    def test_rieul_top_down_right_then_middle_then_bottom_left(self):
+        # ㄹ: (1) top horizontal then down on the right; (2) middle horizontal L->R;
+        #     (3) down the left, then right along the bottom.
+        strokes = manual_data.JAMO["ㄹ"]
+        self.assertEqual(len(strokes), 3)
+        # Stroke 1: starts at top-left, ends going down the right side
+        s1 = strokes[0]
+        self.assertLess(s1[0][0], 0.4, f"ㄹ stroke 1 should start at top-left, got x={s1[0][0]}")
+        self.assertGreater(s1[-1][0], 0.7, f"ㄹ stroke 1 should end down on the right, got x={s1[-1][0]}")
+        # Stroke 2: middle horizontal, left to right
+        s2 = strokes[1]
+        self.assertTrue(0.45 < s2[0][1] < 0.6, f"ㄹ stroke 2 should be in the middle, got y={s2[0][1]}")
+        self.assertLess(s2[0][0], s2[-1][0], f"ㄹ stroke 2 should go left to right")
+        # Stroke 3: starts on left side, ends at bottom-right
+        s3 = strokes[2]
+        self.assertLess(s3[0][0], 0.4, f"ㄹ stroke 3 should start on the left, got x={s3[0][0]}")
+        self.assertGreater(s3[-1][0], 0.7, f"ㄹ stroke 3 should end at bottom-right, got x={s3[-1][0]}")
+
 
 class SourceLoaderTests(unittest.TestCase):
     def test_ja_sources_kana_helpers(self):
