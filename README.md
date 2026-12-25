@@ -12,7 +12,7 @@ Ink Master is a calm, offline Android app for practising handwritten Chinese cha
 
 **Latest release: [v0.3.0 — `inkmaster-0.3.0.apk`](https://github.com/mido74-mo/Ink-Master/releases/download/v0.3.0/inkmaster-0.3.0.apk)** · 5.7 MB · signed release build
 
-- **Landing page:** <https://ink-master.netlify.app/>
+- **Landing page:** <https://mido74-mo.github.io/Ink-Master/> (mirror: <https://ink-master.netlify.app/>)
 - Browse all releases: <https://github.com/mido74-mo/Ink-Master/releases>
 - Package: `app.inkmaster`
 - Requires: Android 8.0 (API 26) or newer

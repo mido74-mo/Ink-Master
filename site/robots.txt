@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://mido74-mo.github.io/Ink-Master/sitemap.xml
