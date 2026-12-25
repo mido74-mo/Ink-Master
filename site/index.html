@@ -1,0 +1,490 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Ink Master — Learn to handwrite Chinese, Japanese, and Korean offline</title>
+  <meta name="description" content="Ink Master is a calm, completely offline Android app for learning to handwrite Mandarin, Japanese, and Korean. Per-stroke feedback, read-aloud, search, reminders, and progress that stays on your device.">
+  <meta name="theme-color" content="#FAF7F0">
+  <link rel="canonical" href="https://ink-master.netlify.app/">
+  <meta property="og:url" content="https://ink-master.netlify.app/">
+  <meta property="og:site_name" content="Ink Master">
+  <meta property="og:title" content="Ink Master — Learn to write by hand">
+  <meta property="og:description" content="A quiet, offline Android desk for mastering Mandarin, Japanese, and Korean handwriting — one stroke at a time. Download v0.3.0 (5.7 MB).">
+  <meta property="og:type" content="website">
+  <meta property="og:image" content="https://ink-master.netlify.app/og-card.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Ink Master — learn to write by hand. Download for Android, 5.7 MB.">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Ink Master — Learn to write by hand">
+  <meta name="twitter:description" content="A quiet, offline Android desk for Mandarin, Japanese, and Korean handwriting. Download v0.3.0 (5.7 MB).">
+  <meta name="twitter:image" content="https://ink-master.netlify.app/og-card.png">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;600;700&family=Noto+Sans+KR:wght@400;500;600;700&family=Noto+Sans+SC:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+  <script>
+    // Apply the saved or system theme before paint to avoid a flash.
+    (function () {
+      try {
+        var saved = localStorage.getItem('inkmaster-theme');
+        var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+        document.documentElement.setAttribute('data-theme', saved || (prefersDark ? 'dark' : 'light'));
+      } catch (e) {}
+    })();
+  </script>
+</head>
+<body>
+  <svg class="svg-sprite" aria-hidden="true" focusable="false">
+    <defs>
+      <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12m0 0 4.5-4.5M12 15l-4.5-4.5M4 20h16"/></symbol>
+      <symbol id="i-github" viewBox="0 0 24 24"><path d="M9 19c-4.3 1.3-4.3-2.2-6-2.7m12 5.2v-3.4c0-1 .1-1.4-.5-2 2.8-.3 5.5-1.4 5.5-6a4.7 4.7 0 0 0-1.3-3.2 4.4 4.4 0 0 0-.1-3.3s-1-.3-3.4 1.3a11.6 11.6 0 0 0-6.2 0C6.6 2.5 5.6 2.8 5.6 2.8a4.4 4.4 0 0 0-.1 3.3A4.7 4.7 0 0 0 4.2 9.4c0 4.6 2.7 5.7 5.5 6-.6.6-.6 1.2-.5 2V22"/></symbol>
+      <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20.5 14.2A8.3 8.3 0 0 1 9.8 3.5 8.5 8.5 0 1 0 20.5 14.2Z"/></symbol>
+      <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2.5M12 19.5V22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M2 12h2.5M19.5 12H22M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></symbol>
+      <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14m0 0-5.5-5.5M19 12l-5.5 5.5"/></symbol>
+      <symbol id="i-check" viewBox="0 0 24 24"><path d="m4.5 12.5 5 5 10-11"/></symbol>
+      <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20.5 20.5-4.4-4.4"/></symbol>
+      <symbol id="i-speaker" viewBox="0 0 24 24"><path d="M4 9.5v5h3.5l4.5 3.8V5.7L7.5 9.5H4Z"/><path d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.4a7.8 7.8 0 0 1 0 11.2"/></symbol>
+      <symbol id="i-bell" viewBox="0 0 24 24"><path d="M18 9a6 6 0 1 0-12 0c0 6-2.5 7-2.5 7h17S18 15 18 9ZM10 20a2.2 2.2 0 0 0 4 0"/></symbol>
+      <symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 20V4M4 20h16M8 16v-4M12.5 16V8M17 16v-6"/></symbol>
+      <symbol id="i-pen" viewBox="0 0 24 24"><path d="M4 20c2.5 0 3.5-1 5.5-3L19 7.5a2.1 2.1 0 0 0-3-3L6.5 14C4.5 16 4 17 4 20Z"/><path d="m14.5 6.5 3 3"/></symbol>
+      <symbol id="i-layers" viewBox="0 0 24 24"><path d="m12 3 9 5-9 5-9-5 9-5ZM3 12.5l9 5 9-5M3 17l9 5 9-5"/></symbol>
+      <symbol id="i-ear" viewBox="0 0 24 24"><path d="M7 9a5 5 0 0 1 10 0c0 3-2.5 4-3.5 5.5S12 17 12 18.5a2.5 2.5 0 0 1-5 0"/><path d="M10 9a2 2 0 0 1 4 0c0 1.2-.8 1.8-1.5 2.5"/></symbol>
+      <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3 4.5 6v5.5c0 4.6 3 7.9 7.5 9.5 4.5-1.6 7.5-4.9 7.5-9.5V6L12 3Z"/><path d="m8.8 12 2.2 2.2 4.3-4.5"/></symbol>
+      <symbol id="i-grid" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M12 4v16M4 12h16"/></symbol>
+      <symbol id="i-lightbulb" viewBox="0 0 24 24"><path d="M9 18h6M10 21h4M8.5 14.5a6 6 0 1 1 7 0c-.9.7-1.5 1.4-1.5 2.5v1h-4v-1c0-1.1-.6-1.8-1.5-2.5Z"/></symbol>
+      <symbol id="i-undo" viewBox="0 0 24 24"><path d="M8 6 4 10l4 4"/><path d="M4 10h10a5 5 0 0 1 0 10h-2"/></symbol>
+      <symbol id="i-eraser" viewBox="0 0 24 24"><path d="m9 20-5-5a1.5 1.5 0 0 1 0-2.1L13.5 3.4a1.5 1.5 0 0 1 2.1 0l4 4a1.5 1.5 0 0 1 0 2.1L11 20H9Z"/><path d="M8 9.5 14.5 16M9 20h10"/></symbol>
+      <symbol id="i-replay" viewBox="0 0 24 24"><path d="M4 5v5h5"/><path d="M4.6 10A8 8 0 1 1 6 16.5"/></symbol>
+      <symbol id="i-book" viewBox="0 0 24 24"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v16H6.5A2.5 2.5 0 0 0 4 21.5v-16ZM4 19a2.5 2.5 0 0 1 2.5-2.5H20"/></symbol>
+      <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></symbol>
+      <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+    </defs>
+  </svg>
+
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="site-header" id="top">
+    <div class="container nav-row">
+      <a class="brand" href="#top" aria-label="Ink Master home">
+        <span class="seal" aria-hidden="true">永</span>
+        <span class="brand-text">Ink Master</span>
+      </a>
+      <nav class="nav-links" aria-label="Main">
+        <a href="#features">Features</a>
+        <a href="#languages">Languages</a>
+        <a href="#privacy">Offline</a>
+        <a href="#download">Download</a>
+      </nav>
+      <div class="nav-actions">
+        <button class="icon-btn theme-toggle" type="button" aria-label="Switch colour theme" title="Switch colour theme">
+          <svg class="icon icon-moon" aria-hidden="true"><use href="#i-moon"></use></svg>
+          <svg class="icon icon-sun" aria-hidden="true"><use href="#i-sun"></use></svg>
+        </button>
+        <a class="btn btn-primary btn-small" href="https://github.com/mido74-mo/Ink-Master/releases/download/v0.3.0/inkmaster-0.3.0.apk">
+          <svg class="icon" aria-hidden="true"><use href="#i-download"></use></svg>
+          Download APK
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <main id="main">
+    <!-- Hero -->
+    <section class="hero">
+      <div class="hero-grid container">
+        <div class="hero-copy">
+          <span class="eyebrow"><span class="dot"></span> Offline handwriting practice · v0.3.0</span>
+          <h1>Learn to write <span class="accent-text">by hand.</span></h1>
+          <p class="lede">A quiet, offline desk for mastering Mandarin, Japanese, and Korean handwriting — one stroke at a time.</p>
+          <div class="hero-ctas">
+            <a class="btn btn-primary btn-large" href="https://github.com/mido74-mo/Ink-Master/releases/download/v0.3.0/inkmaster-0.3.0.apk">
+              <svg class="icon" aria-hidden="true"><use href="#i-download"></use></svg>
+              Download for Android
+            </a>
+            <a class="btn btn-secondary btn-large" href="https://github.com/mido74-mo/Ink-Master" target="_blank" rel="noopener">
+              <svg class="icon" aria-hidden="true"><use href="#i-github"></use></svg>
+              View on GitHub
+            </a>
+          </div>
+          <ul class="hero-meta" aria-label="App details">
+            <li>v0.3.0 · 5.7 MB</li>
+            <li>Android 8.0+</li>
+            <li>Signed APK</li>
+          </ul>
+          <p class="hero-note">
+            <svg class="icon" aria-hidden="true"><use href="#i-shield"></use></svg>
+            No accounts, no ads, no analytics — and no network permission.
+          </p>
+        </div>
+
+        <div class="hero-visual" aria-hidden="true">
+          <div class="phone">
+            <div class="phone-island"></div>
+            <div class="phone-screen">
+              <div class="app-topbar">
+                <span class="app-back"><svg class="icon"><use href="#i-chevron"></use></svg></span>
+                <div class="app-title">
+                  <div class="app-char-line"><span class="app-hanzi">永</span><span class="app-reading">yǒng</span><span class="app-dot">·</span><span class="app-meaning">forever</span></div>
+                </div>
+                <span class="app-dots">⋮</span>
+                <span class="app-accent-line"></span>
+              </div>
+              <div class="app-context">
+                <span>HSK 1 · Character 3 of 12</span>
+                <span class="app-context-pct">82%</span>
+              </div>
+              <div class="app-canvas-wrap">
+                <div class="app-canvas">
+                  <div class="app-grid-lines"></div>
+                  <div class="app-ghost">永</div>
+                  <svg class="app-ink" viewBox="0 0 200 200">
+                    <path d="M101 28c3 8 6 15 10 22" />
+                    <path d="M73 66c20-5 42-5 62-1" />
+                    <path d="M100 64v66" />
+                  </svg>
+                  <span class="app-cursor"></span>
+                </div>
+              </div>
+              <div class="app-helper">Stroke 4 of 8 · tap hint for help</div>
+              <div class="app-toolbar">
+                <span class="app-tool"><svg class="icon"><use href="#i-undo"></use></svg></span>
+                <span class="app-tool"><svg class="icon"><use href="#i-eraser"></use></svg></span>
+                <span class="app-tool app-tool-accent"><svg class="icon"><use href="#i-lightbulb"></use></svg></span>
+                <span class="app-tool"><svg class="icon"><use href="#i-grid"></use></svg></span>
+                <span class="app-tool"><svg class="icon"><use href="#i-replay"></use></svg></span>
+              </div>
+            </div>
+          </div>
+          <div class="float-card float-card-a">
+            <span class="float-check"><svg class="icon"><use href="#i-check"></use></svg></span>
+            <div>
+              <strong>Good stroke</strong>
+              <span>Shape and direction match</span>
+            </div>
+          </div>
+          <div class="float-card float-card-b">
+            <span class="float-icon"><svg class="icon"><use href="#i-speaker"></use></svg></span>
+            <div>
+              <strong>Read aloud</strong>
+              <span>On-device voice</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Trust strip -->
+    <section class="trust-strip" aria-label="Privacy promises">
+      <div class="container trust-row">
+        <span><svg class="icon" aria-hidden="true"><use href="#i-shield"></use></svg> Fully offline</span>
+        <span><svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg> No accounts</span>
+        <span><svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg> No ads or trackers</span>
+        <span><svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg> Zero network permissions</span>
+      </div>
+    </section>
+
+    <!-- Features -->
+    <section class="section" id="features">
+      <div class="container">
+        <div class="section-head">
+          <span class="eyebrow"><span class="dot"></span> Made for deliberate practice</span>
+          <h2>The character is the interface.</h2>
+          <p>Everything else steps back. Ink Master gives you clear, explainable feedback and then gets out of your way so the page can become empty.</p>
+        </div>
+
+        <div class="feature-grid">
+          <article class="card feature-card">
+            <span class="feature-icon"><svg class="icon" aria-hidden="true"><use href="#i-pen"></use></svg></span>
+            <h3>Per-stroke feedback</h3>
+            <p>Each stroke is scored for shape, direction, starting point, ending point, position, and turn — with a plain-language reason every time.</p>
+          </article>
+          <article class="card feature-card">
+            <span class="feature-icon"><svg class="icon" aria-hidden="true"><use href="#i-layers"></use></svg></span>
+            <h3>Guided, then gone</h3>
+            <p>Start with a full ghost character, fade it, then write from memory. Grid, hint replay, tolerance, and hint speed all adjust to you.</p>
+          </article>
+          <article class="card feature-card">
+            <span class="feature-icon"><svg class="icon" aria-hidden="true"><use href="#i-ear"></use></svg></span>
+            <h3>Listen &amp; write</h3>
+            <p>Hear a character and write it from sound alone. The prompt stays hidden until you finish, and the answer is revealed in your score sheet.</p>
+          </article>
+          <article class="card feature-card">
+            <span class="feature-icon"><svg class="icon" aria-hidden="true"><use href="#i-speaker"></use></svg></span>
+            <h3>On-device read-aloud</h3>
+            <p>Tap a speaker anywhere — characters, words, sentences, stories, search results — to hear it with your device's voice, preferring offline voices.</p>
+          </article>
+          <article class="card feature-card">
+            <span class="feature-icon"><svg class="icon" aria-hidden="true"><use href="#i-search"></use></svg></span>
+            <h3>Search everything offline</h3>
+            <p>Look up characters, words, sentences, stories, readings, and meanings instantly. No connection, no index servers, no waiting.</p>
+          </article>
+          <article class="card feature-card">
+            <span class="feature-icon"><svg class="icon" aria-hidden="true"><use href="#i-chart"></use></svg></span>
+            <h3>Progress that stays yours</h3>
+            <p>Daily goal, streak, accuracy history, practice heat-map, weakest characters, and a quiet local review reminder when you want one.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- Languages -->
+    <section class="section section-tinted" id="languages">
+      <div class="container">
+        <div class="section-head">
+          <span class="eyebrow"><span class="dot"></span> Three scripts, one quiet desk</span>
+          <h2>Mandarin, Japanese, and Korean.</h2>
+          <p>Each language has its own accent, its own stroke data, and its own separate progress. Switch freely without losing a thing.</p>
+        </div>
+
+        <div class="language-grid">
+          <article class="card language-card lang-zh">
+            <div class="lang-top">
+              <div class="lang-sample" lang="zh-Hans">永</div>
+              <div class="lang-title">
+                <h3>Mandarin <span>中文</span></h3>
+                <p class="lang-level">HSK 1–6</p>
+              </div>
+            </div>
+            <p class="lang-aid"><span lang="zh-Hans">永</span> <span class="aid-reading">yǒng</span> · forever</p>
+            <dl class="lang-stats">
+              <div><dt>Characters</dt><dd>2,632</dd></div>
+              <div><dt>Words</dt><dd>5,007</dd></div>
+              <div><dt>Sentences</dt><dd>106</dd></div>
+              <div><dt>Stories</dt><dd>12</dd></div>
+            </dl>
+            <p class="lang-foot">Pinyin reading aids · HSK vocabulary · Make Me a Hanzi strokes</p>
+          </article>
+
+          <article class="card language-card lang-ja">
+            <div class="lang-top">
+              <div class="lang-sample" lang="ja">あ</div>
+              <div class="lang-title">
+                <h3>Japanese <span>日本語</span></h3>
+                <p class="lang-level">Kana + JLPT N5–N1</p>
+              </div>
+            </div>
+            <p class="lang-aid"><span lang="ja">あ</span> <span class="aid-reading">a</span> · ah</p>
+            <dl class="lang-stats">
+              <div><dt>Characters</dt><dd>2,775</dd></div>
+              <div><dt>Words</dt><dd>8,336</dd></div>
+              <div><dt>Sentences</dt><dd>9,604</dd></div>
+              <div><dt>Stories</dt><dd>9</dd></div>
+            </dl>
+            <p class="lang-foot">Kana reading aids · kanji, kana, and Tatoeba examples · KanjiVG strokes</p>
+          </article>
+
+          <article class="card language-card lang-ko">
+            <div class="lang-top">
+              <div class="lang-sample" lang="ko">한</div>
+              <div class="lang-title">
+                <h3>Korean <span>한국어</span></h3>
+                <p class="lang-level">Hangul + TOPIK 1–6</p>
+              </div>
+            </div>
+            <p class="lang-aid"><span lang="ko">한</span> <span class="aid-reading">han</span> · one / Korea</p>
+            <dl class="lang-stats">
+              <div><dt>Characters</dt><dd>1,127</dd></div>
+              <div><dt>Words</dt><dd>5,699</dd></div>
+              <div><dt>Sentences</dt><dd>5,784</dd></div>
+              <div><dt>Stories</dt><dd>6</dd></div>
+            </dl>
+            <p class="lang-foot">Algorithmic Romanisation · NIKL vocabulary · authored stroke paths</p>
+          </article>
+        </div>
+        <p class="section-note">All 27 stories are flagged <strong>Unreviewed</strong> in the app until a human teacher signs off. We would rather tell you than pretend.</p>
+      </div>
+    </section>
+
+    <!-- Practice loop / progress mock -->
+    <section class="section" id="practice">
+      <div class="container split">
+        <div class="split-copy">
+          <span class="eyebrow"><span class="dot"></span> A calm daily loop</span>
+          <h2>Practice that meets you where you are.</h2>
+          <p class="split-lede">Open the app, continue where you left off, and let due characters come back at the right moment. No streak guilt, no confetti — just a clear next step.</p>
+          <ul class="check-list">
+            <li><span class="check-mark"><svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg></span><div><strong>Continue practice</strong><span>Picks the next character, sentence, or review due today.</span></div></li>
+            <li><span class="check-mark"><svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg></span><div><strong>Stories to read and write</strong><span>Read with translation reveal, then trace every character.</span></div></li>
+            <li><span class="check-mark"><svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg></span><div><strong>Review reminders on your terms</strong><span>One quiet notification a day at a time you choose. Off by default.</span></div></li>
+            <li><span class="check-mark"><svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg></span><div><strong>Backup and restore</strong><span>Export progress as one JSON file and import it on another device. Imports never roll progress back.</span></div></li>
+          </ul>
+        </div>
+
+        <div class="progress-card-wrap" aria-hidden="true">
+          <div class="card progress-card">
+            <div class="progress-head">
+              <div>
+                <span class="mini-label">Progress</span>
+                <h3>This week</h3>
+              </div>
+              <span class="pill-success">On track</span>
+            </div>
+            <div class="progress-stats">
+              <div><span class="stat-value">12</span><span class="stat-label">day streak</span></div>
+              <div><span class="stat-value">86%</span><span class="stat-label">accuracy</span></div>
+              <div><span class="stat-value">8</span><span class="stat-label">due review</span></div>
+            </div>
+            <div class="chart" role="img" aria-label="Practice minutes across seven days">
+              <div class="bar" style="--h:38%"><span>M</span></div>
+              <div class="bar" style="--h:58%"><span>T</span></div>
+              <div class="bar" style="--h:44%"><span>W</span></div>
+              <div class="bar" style="--h:82%"><span>T</span></div>
+              <div class="bar" style="--h:64%"><span>F</span></div>
+              <div class="bar" style="--h:92%"><span>S</span></div>
+              <div class="bar" style="--h:54%"><span>S</span></div>
+            </div>
+            <div class="heatmap" aria-hidden="true">
+              <span class="hm l0"></span><span class="hm l1"></span><span class="hm l0"></span><span class="hm l2"></span><span class="hm l3"></span><span class="hm l1"></span><span class="hm l0"></span>
+              <span class="hm l1"></span><span class="hm l2"></span><span class="hm l2"></span><span class="hm l3"></span><span class="hm l4"></span><span class="hm l2"></span><span class="hm l1"></span>
+              <span class="hm l0"></span><span class="hm l1"></span><span class="hm l3"></span><span class="hm l4"></span><span class="hm l4"></span><span class="hm l3"></span><span class="hm l2"></span>
+              <span class="hm l1"></span><span class="hm l2"></span><span class="hm l3"></span><span class="hm l4"></span><span class="hm l3"></span><span class="hm l2"></span><span class="hm l0"></span>
+            </div>
+            <div class="weak-row">
+              <span class="mini-label">Needs practice</span>
+              <div class="weak-chars"><span>的</span><span>得</span><span>長</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Privacy -->
+    <section class="section" id="privacy">
+      <div class="container">
+        <div class="privacy-panel">
+          <div class="privacy-copy">
+            <span class="eyebrow eyebrow-dark"><span class="dot"></span> Private by architecture</span>
+            <h2>Your practice stays on your device.</h2>
+            <p>Ink Master requests no network permission at all. There is nowhere for your progress to go — and nothing to sign up for.</p>
+            <ul class="privacy-list">
+              <li><svg class="icon" aria-hidden="true"><use href="#i-shield"></use></svg><span><strong>No <code>INTERNET</code> permission.</strong> Not in the app, enforced by automated tests.</span></li>
+              <li><svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg><span><strong>No accounts or cloud sync.</strong> Progress lives in a local database on this device.</span></li>
+              <li><svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg><span><strong>No analytics, ads, or telemetry.</strong> Nothing is measured or uploaded.</span></li>
+              <li><svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg><span><strong>Only two optional permissions.</strong> Notifications for reminders, and boot-completed to restore them after restart.</span></li>
+            </ul>
+          </div>
+          <div class="permissions-card" aria-label="Permissions requested">
+            <div class="perm-head">
+              <span class="seal seal-small" aria-hidden="true">永</span>
+              <div>
+                <strong>Permission manifest</strong>
+                <span>app.inkmaster · v0.3.0</span>
+              </div>
+            </div>
+            <ul class="perm-list">
+              <li><span class="perm-name">POST_NOTIFICATIONS</span><span class="perm-tag">optional reminder</span></li>
+              <li><span class="perm-name">RECEIVE_BOOT_COMPLETED</span><span class="perm-tag">restore reminders</span></li>
+              <li class="perm-blocked"><span class="perm-name">INTERNET</span><span class="perm-tag">not requested</span></li>
+              <li class="perm-blocked"><span class="perm-name">ACCESS_NETWORK_STATE</span><span class="perm-tag">not requested</span></li>
+            </ul>
+            <p class="perm-foot">Android backup is off too. Export a backup before uninstalling or reinstalling.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Download -->
+    <section class="section" id="download">
+      <div class="container">
+        <div class="download-card">
+          <div class="download-main">
+            <span class="seal seal-large" aria-hidden="true">永</span>
+            <span class="eyebrow"><span class="dot"></span> Latest release</span>
+            <h2>Download Ink Master v0.3.0</h2>
+            <p class="download-lede">Everything you need for offline handwriting practice in one 5.7 MB APK. No account, no Play Store, no sign-in.</p>
+            <div class="download-actions">
+              <a class="btn btn-primary btn-large" href="https://github.com/mido74-mo/Ink-Master/releases/download/v0.3.0/inkmaster-0.3.0.apk">
+                <svg class="icon" aria-hidden="true"><use href="#i-download"></use></svg>
+                Download inkmaster-0.3.0.apk
+              </a>
+              <a class="btn btn-secondary btn-large" href="https://github.com/mido74-mo/Ink-Master/releases" target="_blank" rel="noopener">
+                All releases
+                <svg class="icon" aria-hidden="true"><use href="#i-arrow"></use></svg>
+              </a>
+            </div>
+            <dl class="download-facts">
+              <div><dt>File</dt><dd>inkmaster-0.3.0.apk</dd></div>
+              <div><dt>Size</dt><dd>5.7 MB</dd></div>
+              <div><dt>Requires</dt><dd>Android 8.0+</dd></div>
+              <div><dt>Version</dt><dd>0.3.0 (build 3)</dd></div>
+            </dl>
+            <p class="sha-line"><span>SHA-256</span> <code>a06ad0991d7e3f9a3cf7f2b4fe709aace23de300d37d8b111bac8c33c7c2d356</code></p>
+          </div>
+
+          <div class="download-steps">
+            <h3>Install on your phone</h3>
+            <ol class="steps">
+              <li><span class="step-num">1</span><div><strong>Download the APK</strong><span>Open the download on your Android phone, or transfer the file to it.</span></div></li>
+              <li><span class="step-num">2</span><div><strong>Allow install from this source</strong><span>If prompted, allow your browser or file manager to install unknown apps.</span></div></li>
+              <li><span class="step-num">3</span><div><strong>Open Ink Master</strong><span>Pick a language and level, and start your first character.</span></div></li>
+            </ol>
+            <p class="steps-note">Updating from an older build? Export progress first if you plan to uninstall. Android backup is off by design.</p>
+            <a class="text-link" href="https://github.com/mido74-mo/Ink-Master#readme" target="_blank" rel="noopener">Read the full usage guide <svg class="icon" aria-hidden="true"><use href="#i-arrow"></use></svg></a>
+          </div>
+        </div>
+
+        <!-- FAQ -->
+        <div class="faq">
+          <div class="section-head section-head-left">
+            <span class="eyebrow"><span class="dot"></span> Good to know</span>
+            <h2>Questions, answered plainly.</h2>
+          </div>
+          <div class="faq-grid">
+            <details class="faq-item" open>
+              <summary>Does Ink Master really work offline? <svg class="icon" aria-hidden="true"><use href="#i-chevron"></use></svg></summary>
+              <p>Yes. Everything — lessons, stroke data, readings, stories, search, and progress — is bundled in the app. It requests no network permission. Read-aloud uses your device's text-to-speech engine and prefers installed offline voices; if none is installed for a language, audio depends on the engine and may be silent.</p>
+            </details>
+            <details class="faq-item">
+              <summary>Where is my progress stored? <svg class="icon" aria-hidden="true"><use href="#i-chevron"></use></svg></summary>
+              <p>Only on this device, per language. There is no account and no cloud sync. Use Settings → Data → Export progress to save a JSON backup, and Import progress to restore it. Imports merge newer records and never roll progress back.</p>
+            </details>
+            <details class="faq-item">
+              <summary>Which Android versions are supported? <svg class="icon" aria-hidden="true"><use href="#i-chevron"></use></svg></summary>
+              <p>Android 8.0 (API 26) or newer. The APK is signed with the Ink Master release key and is not distributed through Google Play.</p>
+            </details>
+            <details class="faq-item">
+              <summary>Are the stories and readings checked by a teacher? <svg class="icon" aria-hidden="true"><use href="#i-chevron"></use></svg></summary>
+              <p>All 27 stories are flagged “Unreviewed” until a human teacher signs off. Japanese kana and Korean Romanisation are generated reading aids; Korean Romanisation is algorithmic Revised Romanisation and does not cover every pronunciation exception.</p>
+            </details>
+            <details class="faq-item">
+              <summary>What about Chinese? <svg class="icon" aria-hidden="true"><use href="#i-chevron"></use></svg></summary>
+              <p>The app teaches Mandarin Chinese (HSK 1–6), Japanese (kana + JLPT N5–N1), and Korean (Hangul + TOPIK 1–6). Interface labels are in English; practice content is in the language you are learning.</p>
+            </details>
+            <details class="faq-item">
+              <summary>What is still missing in v0.3.0? <svg class="icon" aria-hidden="true"><use href="#i-chevron"></use></svg></summary>
+              <p>We list every known gap in the README: human story review, on-device testing records, bundled font subsets, and an everyday-text coverage corpus. Read-aloud, reminders, and scoring work on JVM tests but have not yet been exercised on a physical device.</p>
+            </details>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-row">
+      <div class="footer-brand">
+        <a class="brand brand-footer" href="#top" aria-label="Ink Master home">
+          <span class="seal" aria-hidden="true">永</span>
+          <span class="brand-text">Ink Master</span>
+        </a>
+        <p>A quiet, offline desk for handwriting practice. Developed by Mohamed yahia.</p>
+      </div>
+      <div class="footer-links">
+        <a href="https://github.com/mido74-mo/Ink-Master" target="_blank" rel="noopener">GitHub</a>
+        <a href="https://github.com/mido74-mo/Ink-Master/releases" target="_blank" rel="noopener">Releases</a>
+        <a href="https://github.com/mido74-mo/Ink-Master#readme" target="_blank" rel="noopener">Usage guide</a>
+        <a href="https://github.com/mido74-mo/Ink-Master/blob/master/app/src/main/assets/ATTRIBUTION.txt" target="_blank" rel="noopener">Attribution &amp; licences</a>
+      </div>
+    </div>
+    <div class="container footer-bottom">
+      <span>© 2026 Mohamed yahia</span>
+      <span>No trackers, no cookies, no analytics on this page.</span>
+    </div>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>
