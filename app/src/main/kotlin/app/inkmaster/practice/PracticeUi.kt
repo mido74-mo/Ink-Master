@@ -170,7 +170,8 @@ fun PracticeWorkspace(
     modifier: Modifier = Modifier,
     priorBest: Float = 0f,
     maxSide: Dp = 420.dp,
-    showProgressCard: Boolean = true
+    showProgressCard: Boolean = true,
+    listenMode: Boolean = false
 ) {
     val colors = LocalInkColors.current
     val state = controller.state
@@ -260,7 +261,8 @@ fun PracticeWorkspace(
             settings = settings,
             controller = controller,
             hintProgress = hintProgress,
-            maxSide = maxSide
+            maxSide = maxSide,
+            listenMode = listenMode
         )
 
         Spacer(Modifier.height(10.dp))
@@ -285,6 +287,7 @@ fun PracticeWorkspace(
         VerdictLine(
             state = state,
             accentColor = colors.languageAccent(character.language),
+            listenMode = listenMode,
             onShowHint = {
                 controller.stopReplay()
                 controller.dispatch(PracticeEvent.SetHint(true))
@@ -305,6 +308,7 @@ fun PracticeWorkspace(
 private fun VerdictLine(
     state: PracticeState,
     accentColor: Color,
+    listenMode: Boolean,
     onShowHint: () -> Unit
 ) {
     val colors = LocalInkColors.current
@@ -343,6 +347,7 @@ private fun VerdictLine(
                 Spacer(Modifier.width(10.dp))
                 val neutralText = when {
                     state.hintActive -> "Follow the dashed stroke."
+                    listenMode -> "Write the character you heard."
                     state.index == 0 -> "Start at the dot."
                     else -> "Start at the next dot."
                 }
@@ -352,7 +357,7 @@ private fun VerdictLine(
                     color = colors.inkSecondary,
                     modifier = Modifier.weight(1f)
                 )
-                if (!state.hintActive) {
+                if (!state.hintActive && !listenMode) {
                     TextActionButton(text = "Show me", onClick = onShowHint, color = accentColor)
                 }
             }
@@ -462,7 +467,8 @@ private fun PracticeCanvas(
     settings: AppSettings,
     controller: PracticeController,
     hintProgress: Float,
-    maxSide: Dp
+    maxSide: Dp,
+    listenMode: Boolean
 ) {
     val colors = LocalInkColors.current
     val reduceMotion = LocalReduceMotion.current
@@ -482,9 +488,13 @@ private fun PracticeCanvas(
                 .background(colors.surface)
                 .border(1.dp, colors.border, shape)
                 .semantics {
-                    contentDescription =
+                    contentDescription = if (listenMode) {
+                        "Writing area. Write the character you heard. " +
+                            "Stroke ${(state.index + 1).coerceAtMost(state.strokeCount)} of ${state.strokeCount}."
+                    } else {
                         "Writing area for ${character.glyph}, ${character.reading}, ${character.meaning}. " +
-                        "Stroke ${(state.index + 1).coerceAtMost(state.strokeCount)} of ${state.strokeCount}."
+                            "Stroke ${(state.index + 1).coerceAtMost(state.strokeCount)} of ${state.strokeCount}."
+                    }
                     stateDescription = when {
                         state.isComplete -> "Complete"
                         state.assisted -> "Assisted trace in progress"
@@ -551,7 +561,8 @@ private fun PracticeCanvas(
                     hintProgress = hintProgress,
                     reduceMotion = reduceMotion,
                     accent = accent,
-                    colors = colors
+                    colors = colors,
+                    listenMode = listenMode
                 )
             }
         }
@@ -566,7 +577,8 @@ private fun DrawScope.drawPracticeSurface(
     hintProgress: Float,
     reduceMotion: Boolean,
     accent: Color,
-    colors: app.inkmaster.ui.theme.InkColors
+    colors: app.inkmaster.ui.theme.InkColors,
+    listenMode: Boolean
 ) {
     val w = size.width
     val h = size.height
@@ -615,7 +627,8 @@ private fun DrawScope.drawPracticeSurface(
     }
 
     // Ghost character: expected strokes the learner has not accepted yet.
-    if (state.completed == null) {
+    // Listen-and-write hides the outline so the learner writes from audio alone.
+    if (state.completed == null && !listenMode) {
         val ghostColor = when (settings.ghostStage) {
             GhostStage.FULL -> colors.ghostFull
             GhostStage.FAINT -> colors.ghostFaint
@@ -662,7 +675,7 @@ private fun DrawScope.drawPracticeSurface(
     }
 
     // Start dot for the next expected stroke.
-    if (state.completed == null && !controller.replaying) {
+    if (state.completed == null && !controller.replaying && !listenMode) {
         val start = engine.expectedStroke(state.index).points.first()
         val centre = Offset(start.x * w, start.y * h)
         drawCircle(colors.surface, radius = w * 0.030f, center = centre)
@@ -704,7 +717,8 @@ fun PracticeToolbar(
     settings: AppSettings,
     controller: PracticeController,
     onToggleGrid: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    listenMode: Boolean = false
 ) {
     val colors = LocalInkColors.current
     val state = controller.state
@@ -741,29 +755,31 @@ fun PracticeToolbar(
                     }
                 )
             )
-            add(
-                ToolSpec(
-                    key = "hint",
-                    icon = InkIcons.Bulb,
-                    label = "Hint",
-                    description = "Hint. Long press to replay the whole character.",
-                    enabled = !state.isComplete && !controller.replaying,
-                    active = state.hintActive || controller.replaying,
-                    onClick = {
-                        if (state.hintActive) {
-                            controller.dispatch(PracticeEvent.SetHint(false))
-                        } else {
-                            controller.stopReplay()
-                            controller.dispatch(PracticeEvent.SetHint(true))
+            if (!listenMode) {
+                add(
+                    ToolSpec(
+                        key = "hint",
+                        icon = InkIcons.Bulb,
+                        label = "Hint",
+                        description = "Hint. Long press to replay the whole character.",
+                        enabled = !state.isComplete && !controller.replaying,
+                        active = state.hintActive || controller.replaying,
+                        onClick = {
+                            if (state.hintActive) {
+                                controller.dispatch(PracticeEvent.SetHint(false))
+                            } else {
+                                controller.stopReplay()
+                                controller.dispatch(PracticeEvent.SetHint(true))
+                            }
+                        },
+                        onLongClick = {
+                            if (!state.isComplete) {
+                                controller.startReplay()
+                            }
                         }
-                    },
-                    onLongClick = {
-                        if (!state.isComplete) {
-                            controller.startReplay()
-                        }
-                    }
+                    )
                 )
-            )
+            }
             add(
                 ToolSpec(
                     key = "grid",

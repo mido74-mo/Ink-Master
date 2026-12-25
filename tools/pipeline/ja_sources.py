@@ -487,9 +487,13 @@ _MARK_METADATA = {
 
 
 def kana_metadata(glyph: str) -> tuple[str, str]:
-    """Return (reading, meaning) for any kana/mark packaged from KanjiVG."""
+    """Return (reading, meaning) for any kana/mark packaged from KanjiVG.
+
+    Reading aids in the Japanese pack are kana (or the mark itself), never
+    romanisation, so a kana character is its own reading aid.
+    """
     if glyph in _MARK_METADATA:
-        return _MARK_METADATA[glyph]
+        return glyph, _MARK_METADATA[glyph][1]
     if glyph in _HIRAGANA_ROMAJI:
         romaji = _HIRAGANA_ROMAJI[glyph]
         parts: list[str] = []
@@ -499,7 +503,7 @@ def kana_metadata(glyph: str) -> tuple[str, str]:
             parts.append("archaic")
         parts.append("hiragana")
         parts.append(romaji)
-        return romaji, " ".join(parts)
+        return glyph, " ".join(parts)
     if glyph in _KATAKANA_ROMAJI:
         romaji = _KATAKANA_ROMAJI[glyph]
         parts = []
@@ -509,8 +513,107 @@ def kana_metadata(glyph: str) -> tuple[str, str]:
             parts.append("archaic")
         parts.append("katakana")
         parts.append(romaji)
-        return romaji, " ".join(parts)
+        return glyph, " ".join(parts)
     raise PipelineError(f"no kana metadata for {glyph!r}")
+
+
+# Hepburn-style kana table used to convert Unihan's uppercase romanised
+# kJapaneseOn/kJapaneseKun readings into kana for display.
+_ROMAJI_TO_KANA: dict[str, str] = {
+    "A": "あ", "I": "い", "U": "う", "E": "え", "O": "お",
+    "KA": "か", "KI": "き", "KU": "く", "KE": "け", "KO": "こ",
+    "KYA": "きゃ", "KYU": "きゅ", "KYO": "きょ",
+    "GA": "が", "GI": "ぎ", "GU": "ぐ", "GE": "げ", "GO": "ご",
+    "GYA": "ぎゃ", "GYU": "ぎゅ", "GYO": "ぎょ",
+    "SA": "さ", "SI": "し", "SHI": "し", "SU": "す", "SE": "せ", "SO": "そ",
+    "SHA": "しゃ", "SHU": "しゅ", "SHO": "しょ",
+    "ZA": "ざ", "ZI": "じ", "JI": "じ", "ZU": "ず", "ZE": "ぜ", "ZO": "ぞ",
+    "JA": "じゃ", "JU": "じゅ", "JO": "じょ",
+    "TA": "た", "TI": "ち", "CHI": "ち", "TU": "つ", "TSU": "つ",
+    "TE": "て", "TO": "と", "CHA": "ちゃ", "CHU": "ちゅ", "CHO": "ちょ",
+    "DA": "だ", "DI": "ぢ", "DU": "づ", "DE": "で", "DO": "ど",
+    "NA": "な", "NI": "に", "NU": "ぬ", "NE": "ね", "NO": "の",
+    "NYA": "にゃ", "NYU": "にゅ", "NYO": "にょ",
+    "HA": "は", "HI": "ひ", "FU": "ふ", "HU": "ふ", "HE": "へ", "HO": "ほ",
+    "HYA": "ひゃ", "HYU": "ひゅ", "HYO": "ひょ",
+    "FA": "ふぁ", "FI": "ふぃ", "FE": "ふぇ", "FO": "ふぉ",
+    "BA": "ば", "BI": "び", "BU": "ぶ", "BE": "べ", "BO": "ぼ",
+    "BYA": "びゃ", "BYU": "びゅ", "BYO": "びょ",
+    "PA": "ぱ", "PI": "ぴ", "PU": "ぷ", "PE": "ぺ", "PO": "ぽ",
+    "PYA": "ぴゃ", "PYU": "ぴゅ", "PYO": "ぴょ",
+    "MA": "ま", "MI": "み", "MU": "む", "ME": "め", "MO": "も",
+    "MYA": "みゃ", "MYU": "みゅ", "MYO": "みょ",
+    "YA": "や", "YU": "ゆ", "YO": "よ",
+    "RA": "ら", "RI": "り", "RU": "る", "RE": "れ", "RO": "ろ",
+    "RYA": "りゃ", "RYU": "りゅ", "RYO": "りょ",
+    "WA": "わ", "WI": "ゐ", "WE": "ゑ", "WO": "を",
+    "VA": "ゔぁ", "VI": "ゔぃ", "VU": "ゔ", "VE": "ゔぇ", "VO": "ゔぉ",
+    "N": "ん",
+}
+_ROMAJI_KEYS = sorted(_ROMAJI_TO_KANA, key=len, reverse=True)
+
+
+def _romaji_segment_to_kana(segment: str) -> str:
+    text = segment.upper().replace("'", "")
+    out: list[str] = []
+    i = 0
+    while i < len(text):
+        # A doubled consonant (except N) becomes a small tsu; TCH is handled
+        # as a single consonant plus CHA/CHI/CHU/CHO.
+        if (
+            i + 1 < len(text)
+            and text[i] == text[i + 1]
+            and text[i] not in "AEIOUN"
+        ):
+            out.append("っ")
+            i += 1
+            continue
+        if text.startswith("TCH", i):
+            out.append("っ")
+            i += 1
+            continue
+        matched = False
+        for key in _ROMAJI_KEYS:
+            if text.startswith(key, i):
+                out.append(_ROMAJI_TO_KANA[key])
+                i += len(key)
+                matched = True
+                break
+        if not matched:
+            raise PipelineError(f"cannot convert Unihan romaji reading {segment!r}")
+    return "".join(out)
+
+
+def romaji_to_kana(reading: str) -> str:
+    """Convert an uppercase Unihan on/kun reading (e.g. ``YASU.MU``) to kana.
+
+    Dots and hyphens mark okurigana/affix boundaries in Unihan and are kept in
+    place, so ``YASU.MU`` becomes ``やす.む`` and ``-DERU`` becomes ``-でる``.
+    """
+    text = str(reading).strip()
+    if not text:
+        return ""
+    if any(ch in text for ch in "あいうえおかきくけこさしすせそたちつてとなにぬねのはひふへほまみむめもやゆよらりるれろわをんっゃゅょー"):
+        # Already kana (some Unihan-like test inputs may be pre-converted).
+        return text
+    out: list[str] = []
+    buffer: list[str] = []
+    for ch in text:
+        if ch in ".-":
+            if buffer:
+                out.append(_romaji_segment_to_kana("".join(buffer)))
+                buffer = []
+            out.append(ch)
+        elif ch.isalpha():
+            buffer.append(ch)
+        else:
+            if buffer:
+                out.append(_romaji_segment_to_kana("".join(buffer)))
+                buffer = []
+            out.append(ch)
+    if buffer:
+        out.append(_romaji_segment_to_kana("".join(buffer)))
+    return "".join(out)
 
 
 # Every hiragana, katakana and kana mark entry present in the KanjiVG release.

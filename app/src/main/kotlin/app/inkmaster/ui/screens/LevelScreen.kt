@@ -44,14 +44,18 @@ import app.inkmaster.domain.language.Level
 import app.inkmaster.domain.language.Sentence
 import app.inkmaster.domain.language.Story
 import app.inkmaster.domain.progress.CharacterProgress
+import app.inkmaster.speech.SpeechContent
+import app.inkmaster.speech.SpeechReader
 import app.inkmaster.ui.components.EmptyState
 import app.inkmaster.ui.components.GlyphBox
 import app.inkmaster.ui.components.InkCard
+import app.inkmaster.ui.components.InkIconButton
 import app.inkmaster.ui.components.InkTopBar
 import app.inkmaster.ui.components.PrimaryButton
 import app.inkmaster.ui.components.ProgressBar
 import app.inkmaster.ui.components.ProgressRing
 import app.inkmaster.ui.components.SecondaryButton
+import app.inkmaster.ui.components.SpeechButton
 import app.inkmaster.ui.components.StatusPill
 import app.inkmaster.ui.components.formatPercent
 import app.inkmaster.ui.components.levelDisplayName
@@ -81,7 +85,10 @@ fun LevelScreen(
     bundle: ContentBundle,
     settings: AppSettings,
     progressById: Map<String, CharacterProgress>,
+    speech: SpeechReader,
     onBack: () -> Unit,
+    onOpenSearch: () -> Unit,
+    onStartListen: (queue: List<String>, startIndex: Int) -> Unit,
     onPracticeQueue: (queue: List<String>, startIndex: Int) -> Unit,
     onOpenSentence: (Sentence) -> Unit,
     onOpenStoryReader: (Story) -> Unit,
@@ -127,6 +134,13 @@ fun LevelScreen(
                         color = colors.inkMuted
                     )
                 }
+            },
+            actions = {
+                InkIconButton(
+                    icon = InkIcons.Search,
+                    contentDescription = "Search",
+                    onClick = onOpenSearch
+                )
             }
         )
 
@@ -176,6 +190,13 @@ fun LevelScreen(
                     PrimaryButton(
                         text = "Practice level",
                         onClick = { if (charIds.isNotEmpty()) onPracticeQueue(charIds, 0) },
+                        enabled = charIds.isNotEmpty(),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    SecondaryButton(
+                        text = "Listen & write",
+                        icon = InkIcons.Speaker,
+                        onClick = { if (charIds.isNotEmpty()) onStartListen(charIds, 0) },
                         enabled = charIds.isNotEmpty(),
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -301,6 +322,12 @@ fun LevelScreen(
                                             }
                                         }
                                     }
+                                    SpeechButton(
+                                        text = SpeechContent.word(word),
+                                        speech = speech,
+                                        settings = settings,
+                                        contentLabel = "word"
+                                    )
                                     if (ids.isNotEmpty()) {
                                         Icon(
                                             InkIcons.Chevron,
@@ -345,6 +372,12 @@ fun LevelScreen(
                                         Text(sentence.translation, style = MaterialTheme.typography.caption, color = colors.inkMuted)
                                     }
                                     Spacer(Modifier.width(8.dp))
+                                    SpeechButton(
+                                        text = SpeechContent.sentence(sentence),
+                                        speech = speech,
+                                        settings = settings,
+                                        contentLabel = "sentence"
+                                    )
                                     Icon(
                                         InkIcons.Chevron,
                                         contentDescription = null,
@@ -373,9 +406,48 @@ fun LevelScreen(
                     } else {
                         items(stories, key = { story -> story.id }) { story ->
                             InkCard(modifier = Modifier.fillMaxWidth(), padding = PaddingValues(14.dp)) {
-                                Text(story.title, style = MaterialTheme.typography.title, color = colors.ink)
-                                if (settings.readingAids) {
-                                    Text(story.titleReading, style = MaterialTheme.typography.reading, color = colors.inkSecondary)
+                                Row(modifier = Modifier.fillMaxWidth()) {
+                                    Column(Modifier.weight(1f)) {
+                                        Text(story.title, style = MaterialTheme.typography.title, color = colors.ink)
+                                        if (story.reviewedBy == null) {
+                                            Spacer(Modifier.height(4.dp))
+                                            Box(
+                                                modifier = Modifier
+                                                    .clip(RoundedCornerShape(50))
+                                                    .background(colors.accentSoft)
+                                                    .padding(horizontal = 8.dp, vertical = 2.dp)
+                                            ) {
+                                                Row(
+                                                    modifier = Modifier
+                                                        .padding(horizontal = 6.dp, vertical = 1.dp),
+                                                    verticalAlignment = Alignment.CenterVertically
+                                                ) {
+                                                    Icon(
+                                                        InkIcons.Info,
+                                                        contentDescription = null,
+                                                        tint = colors.onAccentSoft,
+                                                        modifier = Modifier.size(12.dp)
+                                                    )
+                                                    Spacer(Modifier.width(4.dp))
+                                                    Text(
+                                                        text = "Unreviewed",
+                                                        style = MaterialTheme.typography.caption.copy(
+                                                            fontWeight = FontWeight.SemiBold
+                                                        ),
+                                                        color = colors.onAccentSoft,
+                                                        maxLines = 1
+                                                    )
+                                                }
+                                            }
+                                        }
+                                        if (settings.readingAids) {
+                                            Text(
+                                                story.titleReading,
+                                                style = MaterialTheme.typography.reading,
+                                                color = colors.inkSecondary
+                                            )
+                                        }
+                                    }
                                 }
                                 Spacer(Modifier.height(4.dp))
                                 Text(

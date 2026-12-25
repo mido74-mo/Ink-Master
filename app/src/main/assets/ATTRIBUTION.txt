@@ -24,7 +24,15 @@ in the app assets. Single-character readings and glosses for characters without 
 hand-written entry come from the Unicode Unihan database, version 16.0.0
 (https://www.unicode.org/Public/16.0.0/ucd/Unihan.zip), used under the
 Unicode License v3; the full license text ships as UNICODE-LICENSE.txt. Where
-Unihan lists several readings, the first (most common) is used. The original
+Unihan lists several readings, the first (most common) is used, with a small
+curated override list for characters whose everyday readings differ (长, 得, 干).
+Multi-form HSK words use a curated selection that skips surname, variant,
+abbreviation and bound-form glosses and prefers the form matching the first
+Unihan reading for single characters, with a small curated override list for
+ambiguous common words. Unihan character glosses have dictionary-noise segments
+(surnames, Kangxi radicals, lunar mansions, hexagrams) removed, with a small
+curated gloss override list for characters whose Unihan gloss misses the
+everyday sense. The original
 starter characters keep their hand-written readings and meanings. Mandarin
 sentences and advanced-level stories were written for this project as practice
 content; stories are flagged unreviewed until a human teacher signs off.
@@ -46,8 +54,9 @@ CC BY-SA 3.0 (Copyright Ulrich Apel and contributors); the full license text shi
 as CC-BY-SA-3.0.txt. All Japanese kana and kanji, including the original starter
 characters, use KanjiVG strokes. Kanji that appear in OpenJLPT vocabulary or
 examples but are not on the JLPT kanji lists take their readings and glosses from
-Unihan 16.0.0; those Unihan readings are romanised in the source and are
-shown lowercase as romanised on/kun aids.
+Unihan 16.0.0; those Unihan readings are converted from Hepburn romaji
+into kana at build time and shown as lowercase kana on/kun aids. All Japanese
+character reading aids are kana (no romaji).
 The kana-level words and sentences and the nine advanced-level stories were written
 for this project as practice content. Stories use only kana and kanji introduced
 at the current or earlier levels and are flagged unreviewed until a human teacher
@@ -71,6 +80,10 @@ algorithmic Revised Romanization engine that applies standard pronunciation-chan
 rules (liaison, final neutralisation, nasalisation, ㄹ assimilation,
 palatalisation and ㅎ changes; tensification is not written). They are a
 pronunciation-based reading aid, not a hand-checked pronunciation dictionary.
+Character meanings for Hangul syllables are the English gloss of the lowest-level
+PZDA word or example sentence containing the syllable, with a jamo-decomposition
+gloss fallback for syllables not covered by that vocabulary; no placeholder
+meanings remain.
 The kana-level sentence starters and the six advanced-level Korean stories were
 written for this project; stories are flagged unreviewed until a human teacher
 signs off.

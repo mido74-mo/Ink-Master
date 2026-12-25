@@ -23,6 +23,9 @@ data class AppSettings(
     val assistMode: Boolean = false,
     val dailyGoal: Int = 12,
     val onboardingDone: Boolean = false,
+    val remindersEnabled: Boolean = false,
+    val reminderHour: Int = 19,
+    val reminderMinute: Int = 0,
     val calibrationOffsetX: Float = 0f,
     val calibrationOffsetY: Float = 0f,
     val calibrationScale: Float = 1f
@@ -61,6 +64,9 @@ class SettingsStore(context: Context) {
             assistMode = prefs.getBoolean(KEY_ASSIST_MODE, defaults.assistMode),
             dailyGoal = prefs.getInt(KEY_DAILY_GOAL, defaults.dailyGoal).coerceIn(1, 100),
             onboardingDone = prefs.getBoolean(KEY_ONBOARDING_DONE, defaults.onboardingDone),
+            remindersEnabled = prefs.getBoolean(KEY_REMINDERS_ENABLED, defaults.remindersEnabled),
+            reminderHour = prefs.getInt(KEY_REMINDER_HOUR, defaults.reminderHour).coerceIn(0, 23),
+            reminderMinute = prefs.getInt(KEY_REMINDER_MINUTE, defaults.reminderMinute).coerceIn(0, 59),
             calibrationOffsetX = prefs.getFloat(KEY_CAL_OFFSET_X, defaults.calibrationOffsetX).coerceIn(-0.15f, 0.15f),
             calibrationOffsetY = prefs.getFloat(KEY_CAL_OFFSET_Y, defaults.calibrationOffsetY).coerceIn(-0.15f, 0.15f),
             calibrationScale = prefs.getFloat(KEY_CAL_SCALE, defaults.calibrationScale).coerceIn(0.75f, 1.3f)
@@ -83,6 +89,9 @@ class SettingsStore(context: Context) {
             .putBoolean(KEY_ASSIST_MODE, settings.assistMode)
             .putInt(KEY_DAILY_GOAL, settings.dailyGoal)
             .putBoolean(KEY_ONBOARDING_DONE, settings.onboardingDone)
+            .putBoolean(KEY_REMINDERS_ENABLED, settings.remindersEnabled)
+            .putInt(KEY_REMINDER_HOUR, settings.reminderHour.coerceIn(0, 23))
+            .putInt(KEY_REMINDER_MINUTE, settings.reminderMinute.coerceIn(0, 59))
             .putFloat(KEY_CAL_OFFSET_X, settings.calibrationOffsetX)
             .putFloat(KEY_CAL_OFFSET_Y, settings.calibrationOffsetY)
             .putFloat(KEY_CAL_SCALE, settings.calibrationScale)
@@ -105,6 +114,9 @@ class SettingsStore(context: Context) {
         private const val KEY_ASSIST_MODE = "assist_mode"
         private const val KEY_DAILY_GOAL = "daily_goal"
         private const val KEY_ONBOARDING_DONE = "onboarding_done"
+        private const val KEY_REMINDERS_ENABLED = "reminders_enabled"
+        private const val KEY_REMINDER_HOUR = "reminder_hour"
+        private const val KEY_REMINDER_MINUTE = "reminder_minute"
         private const val KEY_CAL_OFFSET_X = "calibration_offset_x"
         private const val KEY_CAL_OFFSET_Y = "calibration_offset_y"
         private const val KEY_CAL_SCALE = "calibration_scale"

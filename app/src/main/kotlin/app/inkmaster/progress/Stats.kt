@@ -111,6 +111,19 @@ object Stats {
         p.attempts > 0 && p.dueAtMillis <= nowMillis && (knownIds == null || p.contentId in knownIds)
     }
 
+    /** Due character IDs, oldest due first; stable tie-break on content ID. */
+    fun dueReviewIds(
+        progress: List<CharacterProgress>,
+        nowMillis: Long,
+        knownIds: Set<String>? = null
+    ): List<String> = progress
+        .asSequence()
+        .filter { it.attempts > 0 && it.dueAtMillis <= nowMillis }
+        .filter { knownIds == null || it.contentId in knownIds }
+        .sortedWith(compareBy<CharacterProgress>({ it.dueAtMillis }, { it.contentId }))
+        .map { it.contentId }
+        .toList()
+
     fun minutesFor(attemptCount: Int): Int = (attemptCount * MINUTES_PER_ATTEMPT).roundToInt()
 
     /** Human-readable label for a scoring dimension key. */

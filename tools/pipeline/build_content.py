@@ -44,6 +44,7 @@ from manual_data import (  # noqa: E402
     HANGUL_VOWELS,
     JAMO,
     KANA,
+    _decompose_hangul,
     compose_cv,
     compose_syllable,
     romanize_hangul,
@@ -113,7 +114,15 @@ in the app assets. Single-character readings and glosses for characters without 
 hand-written entry come from the Unicode Unihan database, version {unihan_version}
 (https://www.unicode.org/Public/{unihan_version}/ucd/Unihan.zip), used under the
 Unicode License v3; the full license text ships as UNICODE-LICENSE.txt. Where
-Unihan lists several readings, the first (most common) is used. The original
+Unihan lists several readings, the first (most common) is used, with a small
+curated override list for characters whose everyday readings differ (长, 得, 干).
+Multi-form HSK words use a curated selection that skips surname, variant,
+abbreviation and bound-form glosses and prefers the form matching the first
+Unihan reading for single characters, with a small curated override list for
+ambiguous common words. Unihan character glosses have dictionary-noise segments
+(surnames, Kangxi radicals, lunar mansions, hexagrams) removed, with a small
+curated gloss override list for characters whose Unihan gloss misses the
+everyday sense. The original
 starter characters keep their hand-written readings and meanings. Mandarin
 sentences and advanced-level stories were written for this project as practice
 content; stories are flagged unreviewed until a human teacher signs off.
@@ -135,8 +144,9 @@ CC BY-SA 3.0 (Copyright Ulrich Apel and contributors); the full license text shi
 as CC-BY-SA-3.0.txt. All Japanese kana and kanji, including the original starter
 characters, use KanjiVG strokes. Kanji that appear in OpenJLPT vocabulary or
 examples but are not on the JLPT kanji lists take their readings and glosses from
-Unihan {unihan_version}; those Unihan readings are romanised in the source and are
-shown lowercase as romanised on/kun aids.
+Unihan {unihan_version}; those Unihan readings are converted from Hepburn romaji
+into kana at build time and shown as lowercase kana on/kun aids. All Japanese
+character reading aids are kana (no romaji).
 The kana-level words and sentences and the nine advanced-level stories were written
 for this project as practice content. Stories use only kana and kanji introduced
 at the current or earlier levels and are flagged unreviewed until a human teacher
@@ -160,6 +170,10 @@ algorithmic Revised Romanization engine that applies standard pronunciation-chan
 rules (liaison, final neutralisation, nasalisation, ㄹ assimilation,
 palatalisation and ㅎ changes; tensification is not written). They are a
 pronunciation-based reading aid, not a hand-checked pronunciation dictionary.
+Character meanings for Hangul syllables are the English gloss of the lowest-level
+PZDA word or example sentence containing the syllable, with a jamo-decomposition
+gloss fallback for syllables not covered by that vocabulary; no placeholder
+meanings remain.
 The kana-level sentence starters and the six advanced-level Korean stories were
 written for this project; stories are flagged unreviewed until a human teacher
 signs off.
@@ -597,8 +611,12 @@ def _build_zh(
     stories: Sequence[dict[str, Any]] | None = None,
     offline: bool = False,
 ) -> dict[str, Any]:
-    words_source = list(hsk_words) if hsk_words is not None else zh_sources.load_hsk_words(offline=offline)
     unihan_source = unihan if unihan is not None else zh_sources.load_unihan(offline=offline)
+    words_source = (
+        list(hsk_words)
+        if hsk_words is not None
+        else zh_sources.load_hsk_words(offline=offline, unihan=unihan_source)
+    )
     story_source = list(stories) if stories is not None else ZH_STORIES
 
     levels = [
@@ -649,8 +667,12 @@ def _build_zh(
                     "id": f"zh-hsk{num}-u{ord(ch):04x}",
                     "levelId": f"zh-hsk{num}",
                     "glyph": ch,
-                    "reading": meta["reading"],
-                    "meaning": _truncate(meta["meaning"]),
+                    "reading": zh_sources.CHAR_READING_OVERRIDES.get(ch, meta["reading"]),
+                    "meaning": _truncate(
+                        zh_sources.CHAR_MEANING_OVERRIDES.get(
+                            ch, zh_sources.clean_character_gloss(meta["meaning"])
+                        )
+                    ),
                     "tags": ["hsk"],
                     "strokes": _hanzi_strokes(ch, fetch, f"zh character {ch}"),
                 }
@@ -774,12 +796,12 @@ def _ja_format_readings(onyomi: Any, kunyomi: Any, *, romanized: bool = False) -
     kun = [str(v).strip() for v in (kunyomi or []) if str(v).strip()]
     if not on and not kun:
         raise PipelineError("Japanese kanji has neither on nor kun readings")
+    sep = "、"
     if romanized:
-        on = [v.lower() for v in on]
-        kun = [v.lower() for v in kun]
-        sep = ", "
-    else:
-        sep = "、"
+        # Unihan stores kJapaneseOn/kJapaneseKun as uppercase romanised readings;
+        # convert them to kana for display as reading aids.
+        on = [ja_sources.romaji_to_kana(v) for v in on]
+        kun = [ja_sources.romaji_to_kana(v) for v in kun]
     parts: list[str] = []
     if on:
         parts.append("on: " + sep.join(on))
@@ -958,7 +980,7 @@ def _build_ja(
             if wid in seen_word_ids:
                 raise PipelineError(f"duplicate Japanese word id {wid!r}")
             seen_word_ids.add(wid)
-            reading = f"{entry.get('reading', '').strip()} · {entry.get('romaji', '').strip()}".strip(" ·")
+            reading = str(entry.get("reading", "")).strip()
             if not reading:
                 raise PipelineError(f"Japanese word {text!r} has no reading")
             meaning = _join_meanings(entry.get("meanings"))
@@ -1015,6 +1037,22 @@ def _build_ja(
                     "translation": translation,
                     "characterIds": _refs_for_text(text, glyph_to_id, known_glyphs, f"sentence {sid}", language="ja"),
                 })
+
+    # --- Fallback words: one per packaged Japanese character not covered by any
+    # word text, so every character is reachable through at least one word.
+    ja_covered = {ch for w in bundle["words"] for ch in w["text"] if ja_sources.is_practice_char(ch)}
+    for char in characters:
+        glyph = char["glyph"]
+        if not ja_sources.is_practice_char(glyph) or glyph in ja_covered:
+            continue
+        bundle["words"].append({
+            "id": f"ja-w-c-u{ord(glyph):04x}",
+            "levelId": char["levelId"],
+            "text": glyph,
+            "reading": char["reading"],
+            "meaning": char["meaning"],
+            "characterIds": [char["id"]],
+        })
 
     for story in story_source:
         paras = [dict(p) for p in story["paragraphs"]]
@@ -1242,6 +1280,58 @@ def _build_ko(
                 "characterIds": _refs_for_text(text, glyph_to_id, known_glyphs, f"sentence {sid}", language="ko"),
             })
 
+    # --- Korean syllable meanings: from the lowest-level context word/sentence,
+    # then jamo-decomposition fallback; override every syllable placeholder.
+    # Jamo characters keep their jamo names.
+    syllable_meaning: dict[str, str] = {}
+
+    def _ko_record(text: str, meaning: str) -> None:
+        for ch in text:
+            if _is_hangul_syllable(ch) and ch not in syllable_meaning:
+                syllable_meaning[ch] = meaning
+
+    for level_id in KO_LEVEL_IDS:
+        for _wid, word_level, text, _r, meaning in KO_WORDS:
+            if word_level == level_id:
+                _ko_record(text, meaning)
+        for entry in entries_by_level[level_id]:
+            _ko_record(str(entry["ko"]), str(entry.get("en", "")).strip())
+            _ko_record(str(entry["ex"]), str(entry.get("exEn", "")).strip())
+
+    def _ko_jamo_decomposition_meaning(glyph: str) -> str:
+        parts = _decompose_hangul(glyph)
+        if parts is None:
+            return romanize_hangul(glyph)
+        names: list[str] = []
+        for jamo in parts:
+            if jamo:
+                names.append(str(JAMO_METADATA.get(jamo, (jamo, jamo))[1]))
+        return " + ".join(names) if names else romanize_hangul(glyph)
+
+    for char in characters:
+        glyph = char["glyph"]
+        if _is_hangul_syllable(glyph):
+            char["meaning"] = syllable_meaning.get(
+                glyph, _ko_jamo_decomposition_meaning(glyph)
+            )
+
+    # --- Fallback words: one per packaged Hangul character not covered by any
+    # word text, so every character is reachable through at least one word.
+    ko_covered = {ch for w in bundle["words"] for ch in w["text"] if _is_hangul_practice(ch)}
+    for char in characters:
+        glyph = char["glyph"]
+        if not _is_hangul_practice(glyph) or glyph in ko_covered:
+            continue
+        reading = romanize_hangul(glyph) if _is_hangul_syllable(glyph) else char["reading"]
+        bundle["words"].append({
+            "id": f"ko-w-c-u{ord(glyph):04x}",
+            "levelId": char["levelId"],
+            "text": glyph,
+            "reading": reading,
+            "meaning": char["meaning"],
+            "characterIds": [char["id"]],
+        })
+
     for story in story_source:
         paras = []
         for para in story["paragraphs"]:
@@ -1348,8 +1438,8 @@ def build_all(
     content_dir = out / "content"
     content_dir.mkdir(parents=True, exist_ok=True)
 
-    hsk_words = zh_sources.load_hsk_words(raw_dir=raw_dir, offline=offline)
     unihan = zh_sources.load_unihan(raw_dir=raw_dir, offline=offline)
+    hsk_words = zh_sources.load_hsk_words(raw_dir=raw_dir, offline=offline, unihan=unihan)
     ja_vocab = ja_sources.load_openjlpt_vocab(raw_dir=raw_dir, offline=offline)
     ja_kanji = ja_sources.load_openjlpt_kanji(raw_dir=raw_dir, offline=offline)
     ja_unihan = zh_sources.load_unihan_japanese(raw_dir=raw_dir, offline=offline)

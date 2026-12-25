@@ -162,6 +162,30 @@ object InkIcons {
     val Upload: ImageVector by lazy {
         stroke("Upload", "M12 16V4", "M7.5 8.5L12 4l4.5 4.5", "M4 21h16")
     }
+    val Search: ImageVector by lazy {
+        stroke("Search", circle(11f, 11f, 7f), "M20.2 20.2l-4.1-4.1")
+    }
+    val Bell: ImageVector by lazy {
+        stroke(
+            "Bell",
+            "M18 8.5a6 6 0 0 0-12 0c0 6.5-2.5 8-2.5 8h17s-2.5-1.5-2.5-8",
+            "M10 20.2a2.2 2.2 0 0 0 4 0"
+        )
+    }
+    val Speaker: ImageVector by lazy {
+        stroke(
+            "Speaker",
+            "M4 9.5h3.5L12 5.5v13l-4.5-4H4z",
+            "M15.5 9a4.2 4.2 0 0 1 0 6",
+            "M18.2 6.4a7.8 7.8 0 0 1 0 11.2"
+        )
+    }
+    val Stop: ImageVector by lazy {
+        filled(
+            "Stop",
+            "M7 6h10a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1z"
+        )
+    }
     val Replay: ImageVector by lazy {
         stroke("Replay", "M3.5 12a8.5 8.5 0 1 0 2.6-6.1L3.5 8.4", "M3.5 3.5v4.9h4.9")
     }

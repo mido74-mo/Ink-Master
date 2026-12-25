@@ -25,24 +25,33 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import app.inkmaster.data.AppSettings
 import app.inkmaster.data.AttemptRecord
+import app.inkmaster.data.ContentLoadException
 import app.inkmaster.data.ContentRepository
 import app.inkmaster.data.ProgressTransfer
 import app.inkmaster.data.SettingsStore
 import app.inkmaster.data.SqliteProgressRepository
 import app.inkmaster.domain.language.Character
+import app.inkmaster.domain.language.ContentBundle
 import app.inkmaster.domain.scoring.CharacterScore
+import app.inkmaster.domain.search.ContentSearchIndex
+import app.inkmaster.domain.search.SearchKind
 import app.inkmaster.practice.AssistScoring
 import app.inkmaster.practice.Calibration
 import app.inkmaster.practice.PracticeOutcome
 import app.inkmaster.practice.effectiveConfig
+import app.inkmaster.reminders.ReminderScheduler
+import app.inkmaster.speech.SpeechReader
 import app.inkmaster.ui.components.languageNameEnglish
 import app.inkmaster.ui.screens.AttributionScreen
 import app.inkmaster.ui.screens.CalibrationScreen
 import app.inkmaster.ui.screens.CharacterPracticeScreen
+import app.inkmaster.ui.screens.ContentErrorScreen
+import app.inkmaster.ui.screens.ContentLoadingScreen
 import app.inkmaster.ui.screens.HomeScreen
 import app.inkmaster.ui.screens.LevelScreen
 import app.inkmaster.ui.screens.OnboardingScreen
 import app.inkmaster.ui.screens.ProgressScreen
+import app.inkmaster.ui.screens.SearchScreen
 import app.inkmaster.ui.screens.SentencePracticeScreen
 import app.inkmaster.ui.screens.SettingsScreen
 import app.inkmaster.ui.screens.StoryReaderScreen
@@ -55,15 +64,25 @@ class AppContainer(context: Context) {
     val settingsStore = SettingsStore(context)
     val content = ContentRepository(context)
     val progress = SqliteProgressRepository(context)
+    val speech = SpeechReader(context)
+    val reminders = ReminderScheduler(context)
+}
+
+private sealed interface ContentUiState {
+    data object Loading : ContentUiState
+    data object Error : ContentUiState
+    data class Ready(val bundle: ContentBundle) : ContentUiState
 }
 
 sealed interface Screen {
     data object Home : Screen
-    data class LevelDetail(val levelId: String) : Screen
     data class CharacterPractice(val queue: List<String>, val startIndex: Int) : Screen
+    data class ListenPractice(val queue: List<String>, val startIndex: Int) : Screen
     data class SentencePractice(val sentenceId: String) : Screen
     data class StoryReader(val storyId: String) : Screen
     data class StoryWriter(val storyId: String) : Screen
+    data class LevelDetail(val levelId: String) : Screen
+    data object Search : Screen
     data object Progress : Screen
     data object Settings : Screen
     data object Attribution : Screen
@@ -75,7 +94,10 @@ fun InkApp() {
     val context = LocalContext.current.applicationContext
     val container = remember(context) { AppContainer(context) }
     DisposableEffect(container) {
-        onDispose { container.progress.close() }
+        onDispose {
+            container.progress.close()
+            container.speech.shutdown()
+        }
     }
     var settings by remember { mutableStateOf(container.settingsStore.load()) }
     val animatorDisabled = rememberSystemAnimatorDisabled(context)
@@ -107,21 +129,41 @@ private fun InkAppContent(
     var dataVersion by remember { mutableIntStateOf(0) }
     var dataMessage by remember { mutableStateOf<String?>(null) }
 
-    val bundle = remember(settings.language) { container.content.bundle(settings.language) }
+    var contentAttempt by remember { mutableIntStateOf(0) }
+    var contentState by remember(settings.language, settings.onboardingDone, contentAttempt) {
+        mutableStateOf<ContentUiState>(ContentUiState.Loading)
+    }
+    LaunchedEffect(settings.language, settings.onboardingDone, contentAttempt) {
+        if (!settings.onboardingDone) return@LaunchedEffect
+        contentState = ContentUiState.Loading
+        contentState = try {
+            ContentUiState.Ready(container.content.bundle(settings.language))
+        } catch (e: ContentLoadException) {
+            ContentUiState.Error
+        }
+    }
+
     val progress = remember(settings.language, dataVersion) { container.progress.getAll(settings.language) }
     val progressById = remember(progress) { progress.associateBy { it.contentId } }
     val attempts = remember(settings.language, dataVersion) { container.progress.attempts(settings.language) }
     val nowMillis = System.currentTimeMillis()
 
+    LaunchedEffect(settings.remindersEnabled, settings.reminderHour, settings.reminderMinute) {
+        container.reminders.sync(settings)
+    }
+
     fun push(screen: Screen) {
+        container.speech.stop()
         stack = stack + screen
     }
 
     fun pop() {
+        container.speech.stop()
         if (stack.size > 1) stack = stack.dropLast(1)
     }
 
     fun resetToHome() {
+        container.speech.stop()
         stack = listOf(Screen.Home)
     }
 
@@ -129,6 +171,7 @@ private fun InkAppContent(
         val languageChanged = updated.language != settings.language
         onUpdateSettings(updated)
         if (languageChanged) {
+            container.speech.stop()
             stack = listOf(Screen.Home)
             dataMessage = null
         }
@@ -175,7 +218,7 @@ private fun InkAppContent(
             val json = ProgressTransfer.encode(
                 items = container.progress.getAllLanguages(),
                 exportedAtMillis = System.currentTimeMillis(),
-                appVersion = "0.2.0"
+                appVersion = "0.3.0"
             )
             val output = context.contentResolver.openOutputStream(uri, "wt")
                 ?: error("Could not open file")
@@ -246,156 +289,224 @@ private fun InkAppContent(
                 }
             )
         } else {
-            BackHandler(enabled = stack.size > 1) { pop() }
+            when (val state = contentState) {
+                ContentUiState.Loading -> ContentLoadingScreen()
+                ContentUiState.Error -> ContentErrorScreen(onRetry = { contentAttempt++ })
+                is ContentUiState.Ready -> {
+                    val bundle = state.bundle
+                    val searchIndex = remember(bundle) { lazy { ContentSearchIndex.from(bundle) } }
+                    BackHandler(enabled = stack.size > 1) { pop() }
 
-            when (val screen = stack.last()) {
-                Screen.Home -> HomeScreen(
-                    settings = settings,
-                    bundle = bundle,
-                    progress = progress,
-                    progressById = progressById,
-                    attempts = attempts,
-                    nowMillis = nowMillis,
-                    onLanguageChange = { language -> applySettings(settings.copy(language = language)) },
-                    onOpenProgress = { push(Screen.Progress) },
-                    onOpenSettings = { push(Screen.Settings) },
-                    onOpenLevel = { level -> push(Screen.LevelDetail(level.id)) },
-                    onStartCharacter = { _, queue, index ->
-                        push(Screen.CharacterPractice(queue, index))
+                    fun openSearchHit(hit: app.inkmaster.domain.search.SearchHit) {
+                        when (hit.kind) {
+                            SearchKind.CHARACTER -> {
+                                val character = bundle.character(hit.id)
+                                if (character == null) {
+                                    pop()
+                                    return
+                                }
+                                val queue = bundle.charactersFor(character.levelId).map { it.id }
+                                val index = queue.indexOf(character.id).coerceAtLeast(0)
+                                if (queue.isEmpty()) pop() else push(Screen.CharacterPractice(queue, index))
+                            }
+                            SearchKind.WORD -> {
+                                val word = bundle.words.firstOrNull { it.id == hit.id }
+                                if (word == null) {
+                                    pop()
+                                    return
+                                }
+                                val queue = word.characterIds.filter { bundle.character(it) != null }
+                                if (queue.isEmpty()) pop() else push(Screen.CharacterPractice(queue, 0))
+                            }
+                            SearchKind.SENTENCE -> push(Screen.SentencePractice(hit.id))
+                            SearchKind.STORY -> push(Screen.StoryReader(hit.id))
+                        }
                     }
-                )
 
-                is Screen.LevelDetail -> {
-                    val level = bundle.levels.firstOrNull { it.id == screen.levelId }
-                    if (level == null) {
-                        MissingScreen(onBack = { pop() })
-                    } else {
-                        LevelScreen(
-                            level = level,
-                            bundle = bundle,
+                    when (val screen = stack.last()) {
+                        Screen.Home -> HomeScreen(
                             settings = settings,
+                            bundle = bundle,
+                            progress = progress,
                             progressById = progressById,
-                            onBack = { pop() },
-                            onPracticeQueue = { queue, index ->
+                            attempts = attempts,
+                            nowMillis = nowMillis,
+                            onLanguageChange = { language -> applySettings(settings.copy(language = language)) },
+                            onOpenSearch = { push(Screen.Search) },
+                            onOpenProgress = { push(Screen.Progress) },
+                            onOpenSettings = { push(Screen.Settings) },
+                            onOpenLevel = { level -> push(Screen.LevelDetail(level.id)) },
+                            onStartCharacter = { _, queue, index ->
                                 push(Screen.CharacterPractice(queue, index))
                             },
-                            onOpenSentence = { sentence -> push(Screen.SentencePractice(sentence.id)) },
-                            onOpenStoryReader = { story -> push(Screen.StoryReader(story.id)) },
-                            onOpenStoryWriter = { story -> push(Screen.StoryWriter(story.id)) }
+                            onStartListen = { queue, index ->
+                                push(Screen.ListenPractice(queue, index))
+                            }
                         )
-                    }
-                }
 
-                is Screen.CharacterPractice -> CharacterPracticeScreen(
-                    queue = screen.queue,
-                    startIndex = screen.startIndex,
-                    bundle = bundle,
-                    settings = settings,
-                    progressById = progressById,
-                    onRecord = { character, score, assisted -> record(character, score, assisted) },
-                    onBack = { pop() },
-                    onToggleGrid = { toggleGrid() }
-                )
-
-                is Screen.SentencePractice -> {
-                    val sentence = bundle.sentences.firstOrNull { it.id == screen.sentenceId }
-                    if (sentence == null) {
-                        MissingScreen(onBack = { pop() })
-                    } else {
-                        SentencePracticeScreen(
-                            sentence = sentence,
-                            bundle = bundle,
-                            settings = settings,
-                            progressById = progressById,
-                            onRecord = { character, score, assisted -> record(character, score, assisted) },
-                            onBack = { pop() },
-                            onToggleGrid = { toggleGrid() }
-                        )
-                    }
-                }
-
-                is Screen.StoryReader -> {
-                    val story = bundle.stories.firstOrNull { it.id == screen.storyId }
-                    if (story == null) {
-                        MissingScreen(onBack = { pop() })
-                    } else {
-                        StoryReaderScreen(
-                            story = story,
-                            bundle = bundle,
-                            settings = settings,
-                            onBack = { pop() },
-                            onOpenWriter = { push(Screen.StoryWriter(story.id)) }
-                        )
-                    }
-                }
-
-                is Screen.StoryWriter -> {
-                    val story = bundle.stories.firstOrNull { it.id == screen.storyId }
-                    if (story == null) {
-                        MissingScreen(onBack = { pop() })
-                    } else {
-                        StoryWriterScreen(
-                            story = story,
-                            bundle = bundle,
-                            settings = settings,
-                            progressById = progressById,
-                            onRecord = { character, score, assisted -> record(character, score, assisted) },
-                            onBack = { pop() },
-                            onToggleGrid = { toggleGrid() }
-                        )
-                    }
-                }
-
-                Screen.Progress -> ProgressScreen(
-                    settings = settings,
-                    bundle = bundle,
-                    progress = progress,
-                    attempts = attempts,
-                    nowMillis = nowMillis,
-                    onBack = { pop() },
-                    onLanguageChange = { language -> applySettings(settings.copy(language = language)) },
-                    onOpenSettings = { push(Screen.Settings) },
-                    onStartQueue = { queue, index -> push(Screen.CharacterPractice(queue, index)) },
-                    onStartHome = { resetToHome() }
-                )
-
-                Screen.Settings -> SettingsScreen(
-                    settings = settings,
-                    dataMessage = dataMessage,
-                    onSettingsChange = { updated -> applySettings(updated) },
-                    onBack = { pop() },
-                    onOpenAttribution = { push(Screen.Attribution) },
-                    onOpenCalibration = { push(Screen.Calibration) },
-                    onResetLanguage = { resetLanguageProgress() },
-                    onExport = { uri -> exportTo(uri) },
-                    onImport = { uri -> importFrom(uri) }
-                )
-
-                Screen.Attribution -> AttributionScreen(
-                    attributionText = remember { container.content.attribution() },
-                    onBack = { pop() }
-                )
-
-                Screen.Calibration -> {
-                    val initial = Calibration(
-                        offsetX = settings.calibrationOffsetX,
-                        offsetY = settings.calibrationOffsetY,
-                        scale = settings.calibrationScale
-                    )
-                    CalibrationScreen(
-                        initial = initial,
-                        onSave = { calibration ->
-                            applySettings(
-                                settings.copy(
-                                    calibrationOffsetX = calibration.offsetX,
-                                    calibrationOffsetY = calibration.offsetY,
-                                    calibrationScale = calibration.scale
+                        is Screen.LevelDetail -> {
+                            val level = bundle.levels.firstOrNull { it.id == screen.levelId }
+                            if (level == null) {
+                                MissingScreen(onBack = { pop() })
+                            } else {
+                                LevelScreen(
+                                    level = level,
+                                    bundle = bundle,
+                                    settings = settings,
+                                    progressById = progressById,
+                                    speech = container.speech,
+                                    onBack = { pop() },
+                                    onOpenSearch = { push(Screen.Search) },
+                                    onStartListen = { queue, index ->
+                                        push(Screen.ListenPractice(queue, index))
+                                    },
+                                    onPracticeQueue = { queue, index ->
+                                        push(Screen.CharacterPractice(queue, index))
+                                    },
+                                    onOpenSentence = { sentence -> push(Screen.SentencePractice(sentence.id)) },
+                                    onOpenStoryReader = { story -> push(Screen.StoryReader(story.id)) },
+                                    onOpenStoryWriter = { story -> push(Screen.StoryWriter(story.id)) }
                                 )
+                            }
+                        }
+
+                        is Screen.CharacterPractice -> CharacterPracticeScreen(
+                            queue = screen.queue,
+                            startIndex = screen.startIndex,
+                            bundle = bundle,
+                            settings = settings,
+                            progressById = progressById,
+                            speech = container.speech,
+                            onRecord = { character, score, assisted -> record(character, score, assisted) },
+                            onBack = { pop() },
+                            onToggleGrid = { toggleGrid() }
+                        )
+
+                        is Screen.ListenPractice -> CharacterPracticeScreen(
+                            queue = screen.queue,
+                            startIndex = screen.startIndex,
+                            bundle = bundle,
+                            settings = settings,
+                            progressById = progressById,
+                            speech = container.speech,
+                            onRecord = { character, score, assisted -> record(character, score, assisted) },
+                            onBack = { pop() },
+                            onToggleGrid = { toggleGrid() },
+                            listenMode = true
+                        )
+
+                        is Screen.SentencePractice -> {
+                            val sentence = bundle.sentences.firstOrNull { it.id == screen.sentenceId }
+                            if (sentence == null) {
+                                MissingScreen(onBack = { pop() })
+                            } else {
+                                SentencePracticeScreen(
+                                    sentence = sentence,
+                                    bundle = bundle,
+                                    settings = settings,
+                                    progressById = progressById,
+                                    speech = container.speech,
+                                    onRecord = { character, score, assisted -> record(character, score, assisted) },
+                                    onBack = { pop() },
+                                    onToggleGrid = { toggleGrid() }
+                                )
+                            }
+                        }
+
+                        is Screen.StoryReader -> {
+                            val story = bundle.stories.firstOrNull { it.id == screen.storyId }
+                            if (story == null) {
+                                MissingScreen(onBack = { pop() })
+                            } else {
+                                StoryReaderScreen(
+                                    story = story,
+                                    bundle = bundle,
+                                    settings = settings,
+                                    speech = container.speech,
+                                    onBack = { pop() },
+                                    onOpenWriter = { push(Screen.StoryWriter(story.id)) }
+                                )
+                            }
+                        }
+
+                        is Screen.StoryWriter -> {
+                            val story = bundle.stories.firstOrNull { it.id == screen.storyId }
+                            if (story == null) {
+                                MissingScreen(onBack = { pop() })
+                            } else {
+                                StoryWriterScreen(
+                                    story = story,
+                                    bundle = bundle,
+                                    settings = settings,
+                                    progressById = progressById,
+                                    onRecord = { character, score, assisted -> record(character, score, assisted) },
+                                    onBack = { pop() },
+                                    onToggleGrid = { toggleGrid() }
+                                )
+                            }
+                        }
+
+                        Screen.Search -> SearchScreen(
+                            bundle = bundle,
+                            settings = settings,
+                            speech = container.speech,
+                            searchIndex = searchIndex,
+                            onOpenHit = { hit -> openSearchHit(hit) },
+                            onBack = { pop() }
+                        )
+
+                        Screen.Progress -> ProgressScreen(
+                            settings = settings,
+                            bundle = bundle,
+                            progress = progress,
+                            attempts = attempts,
+                            nowMillis = nowMillis,
+                            onBack = { pop() },
+                            onLanguageChange = { language -> applySettings(settings.copy(language = language)) },
+                            onOpenSettings = { push(Screen.Settings) },
+                            onStartQueue = { queue, index -> push(Screen.CharacterPractice(queue, index)) },
+                            onStartHome = { resetToHome() }
+                        )
+
+                        Screen.Settings -> SettingsScreen(
+                            settings = settings,
+                            dataMessage = dataMessage,
+                            onSettingsChange = { updated -> applySettings(updated) },
+                            onBack = { pop() },
+                            onOpenAttribution = { push(Screen.Attribution) },
+                            onOpenCalibration = { push(Screen.Calibration) },
+                            onResetLanguage = { resetLanguageProgress() },
+                            onExport = { uri -> exportTo(uri) },
+                            onImport = { uri -> importFrom(uri) }
+                        )
+
+                        Screen.Attribution -> AttributionScreen(
+                            loadAttribution = { container.content.attribution() },
+                            onBack = { pop() }
+                        )
+
+                        Screen.Calibration -> {
+                            val initial = Calibration(
+                                offsetX = settings.calibrationOffsetX,
+                                offsetY = settings.calibrationOffsetY,
+                                scale = settings.calibrationScale
                             )
-                            pop()
-                        },
-                        onBack = { pop() }
-                    )
+                            CalibrationScreen(
+                                initial = initial,
+                                onSave = { calibration ->
+                                    applySettings(
+                                        settings.copy(
+                                            calibrationOffsetX = calibration.offsetX,
+                                            calibrationOffsetY = calibration.offsetY,
+                                            calibrationScale = calibration.scale
+                                        )
+                                    )
+                                    pop()
+                                },
+                                onBack = { pop() }
+                            )
+                        }
+                    }
                 }
             }
         }

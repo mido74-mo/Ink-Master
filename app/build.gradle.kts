@@ -4,6 +4,44 @@ plugins {
     alias(libs.plugins.kotlin.compose)
 }
 
+// Release signing secrets are read from Gradle properties (~/.gradle/gradle.properties)
+// or environment variables, never from this repository. Leave all four unset to build
+// an unsigned release APK; set all four to produce a signed release APK.
+val releaseSigningKeys = listOf(
+    "INKMASTER_RELEASE_STORE_FILE",
+    "INKMASTER_RELEASE_STORE_PASSWORD",
+    "INKMASTER_RELEASE_KEY_ALIAS",
+    "INKMASTER_RELEASE_KEY_PASSWORD"
+)
+
+fun releaseSigningValue(key: String): String? =
+    providers.gradleProperty(key).orNull ?: providers.environmentVariable(key).orNull
+
+val rawReleaseSigningValues = releaseSigningKeys.associateWith { releaseSigningValue(it) }
+val providedReleaseSigningKeys = rawReleaseSigningValues.filterValues { !it.isNullOrBlank() }.keys
+val hasReleaseSigning = providedReleaseSigningKeys.isNotEmpty()
+if (hasReleaseSigning && providedReleaseSigningKeys.size != releaseSigningKeys.size) {
+    val missing = releaseSigningKeys - providedReleaseSigningKeys
+    throw GradleException(
+        "Incomplete release signing configuration. Missing: ${missing.joinToString()}. " +
+            "Set all INKMASTER_RELEASE_* Gradle properties or environment variables, or none."
+    )
+}
+val releaseSigningValues: Map<String, String> = if (hasReleaseSigning) {
+    releaseSigningKeys.associateWith { key ->
+        rawReleaseSigningValues.getValue(key)
+            ?: throw GradleException("Missing release signing value for $key.")
+    }
+} else {
+    emptyMap()
+}
+if (hasReleaseSigning) {
+    val storePath = releaseSigningValues.getValue("INKMASTER_RELEASE_STORE_FILE")
+    if (!file(storePath).isFile) {
+        throw GradleException("Release keystore file not found: $storePath")
+    }
+}
+
 android {
     namespace = "app.inkmaster"
     compileSdk = 36
@@ -13,14 +51,33 @@ android {
         applicationId = "app.inkmaster"
         minSdk = 26
         targetSdk = 36
-        versionCode = 2
-        versionName = "0.2.0"
+        versionCode = 3
+        versionName = "0.3.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    }
+
+    signingConfigs {
+        if (hasReleaseSigning) {
+            create("release") {
+                storeFile = file(releaseSigningValues.getValue("INKMASTER_RELEASE_STORE_FILE"))
+                storePassword = releaseSigningValues.getValue("INKMASTER_RELEASE_STORE_PASSWORD")
+                keyAlias = releaseSigningValues.getValue("INKMASTER_RELEASE_KEY_ALIAS")
+                keyPassword = releaseSigningValues.getValue("INKMASTER_RELEASE_KEY_PASSWORD")
+            }
+        }
     }
 
     buildTypes {
         release {
-            isMinifyEnabled = false
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro"
+            )
+            if (hasReleaseSigning) {
+                signingConfig = signingConfigs.getByName("release")
+            }
         }
     }
 

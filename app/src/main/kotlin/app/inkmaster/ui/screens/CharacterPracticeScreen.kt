@@ -9,9 +9,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -40,12 +42,16 @@ import app.inkmaster.practice.PracticeToolbar
 import app.inkmaster.practice.PracticeWorkspace
 import app.inkmaster.practice.ScoreSheet
 import app.inkmaster.practice.rememberPracticeController
+import app.inkmaster.speech.SpeechContent
+import app.inkmaster.speech.SpeechReader
 import app.inkmaster.ui.components.AccentRule
+import app.inkmaster.ui.components.InkIconButton
 import app.inkmaster.ui.components.InkTopBar
 import app.inkmaster.ui.components.PrimaryButton
 import app.inkmaster.ui.components.SecondaryButton
 import app.inkmaster.ui.components.formatPercent
 import app.inkmaster.ui.components.levelShortName
+import app.inkmaster.ui.icons.InkIcons
 import app.inkmaster.ui.theme.LocalInkColors
 import app.inkmaster.ui.theme.body
 import app.inkmaster.ui.theme.caption
@@ -60,9 +66,11 @@ fun CharacterPracticeScreen(
     bundle: ContentBundle,
     settings: AppSettings,
     progressById: Map<String, CharacterProgress>,
+    speech: SpeechReader,
     onRecord: (Character, CharacterScore, Boolean) -> PracticeOutcome,
     onBack: () -> Unit,
-    onToggleGrid: () -> Unit
+    onToggleGrid: () -> Unit,
+    listenMode: Boolean = false
 ) {
     val colors = LocalInkColors.current
     val characters = remember(queue, bundle) { queue.mapNotNull { bundle.character(it) } }
@@ -77,10 +85,25 @@ fun CharacterPracticeScreen(
     val controller = rememberPracticeController(current, settings)
     var outcome by remember(current.id) { mutableStateOf<PracticeOutcome?>(null) }
     var sheetVisible by remember(current.id) { mutableStateOf(false) }
+    var playGeneration by remember(current.id) { mutableIntStateOf(0) }
 
     val nextLabel = if (index < characters.lastIndex) "Next character" else "Finish"
     fun advance() {
         if (index < characters.lastIndex) index += 1 else onBack()
+    }
+
+    fun restart() {
+        outcome = null
+        controller.restart()
+        if (listenMode) playGeneration += 1
+    }
+
+    // Listen-and-write plays the character aloud as soon as it becomes current
+    // and again after a retry; the top-bar speaker can replay it at any time.
+    LaunchedEffect(current.id, playGeneration, listenMode, settings.language) {
+        if (listenMode) {
+            speech.speak(SpeechContent.character(current), settings.language)
+        }
     }
 
     val levelShort = remember(bundle, current.levelId) {
@@ -103,15 +126,39 @@ fun CharacterPracticeScreen(
         InkTopBar(
             onBack = onBack,
             title = {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(current.glyph, style = MaterialTheme.typography.h2, color = colors.ink)
-                    Spacer(Modifier.width(10.dp))
-                    Text(
-                        text = "${current.reading} · ${current.meaning}",
-                        style = MaterialTheme.typography.body,
-                        color = colors.inkSecondary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                if (listenMode && outcome == null) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            InkIcons.Speaker,
+                            contentDescription = null,
+                            tint = colors.inkSecondary,
+                            modifier = Modifier.size(22.dp)
+                        )
+                        Spacer(Modifier.width(10.dp))
+                        Text("Listen & write", style = MaterialTheme.typography.h2, color = colors.ink)
+                    }
+                } else {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(current.glyph, style = MaterialTheme.typography.h2, color = colors.ink)
+                        Spacer(Modifier.width(10.dp))
+                        Text(
+                            text = "${current.reading} · ${current.meaning}",
+                            style = MaterialTheme.typography.body,
+                            color = colors.inkSecondary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            },
+            actions = {
+                if (listenMode) {
+                    val spoken = SpeechContent.character(current)
+                    val speaking = speech.speakingText == spoken
+                    InkIconButton(
+                        icon = if (speaking) InkIcons.Stop else InkIcons.Speaker,
+                        contentDescription = if (speaking) "Stop reading" else "Hear the character again",
+                        onClick = { speech.toggle(spoken, settings.language) }
                     )
                 }
             }
@@ -159,7 +206,8 @@ fun CharacterPracticeScreen(
                 modifier = Modifier.padding(horizontal = 16.dp),
                 priorBest = priorBest,
                 maxSide = 420.dp,
-                showProgressCard = true
+                showProgressCard = true,
+                listenMode = listenMode
             )
 
             if (outcome != null && !sheetVisible) {
@@ -173,10 +221,7 @@ fun CharacterPracticeScreen(
                 ) {
                     SecondaryButton(
                         text = "Try again",
-                        onClick = {
-                            outcome = null
-                            controller.restart()
-                        },
+                        onClick = { restart() },
                         modifier = Modifier.weight(1f)
                     )
                     PrimaryButton(
@@ -192,7 +237,12 @@ fun CharacterPracticeScreen(
             Spacer(Modifier.height(20.dp))
         }
 
-        PracticeToolbar(settings = settings, controller = controller, onToggleGrid = onToggleGrid)
+        PracticeToolbar(
+            settings = settings,
+            controller = controller,
+            onToggleGrid = onToggleGrid,
+            listenMode = listenMode
+        )
     }
 
     val result = outcome
@@ -219,8 +269,7 @@ fun CharacterPracticeScreen(
             secondaryLabel = "Try again",
             onSecondary = {
                 sheetVisible = false
-                outcome = null
-                controller.restart()
+                restart()
             }
         )
     }

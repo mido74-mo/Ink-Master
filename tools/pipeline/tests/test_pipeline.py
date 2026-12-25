@@ -1,6 +1,7 @@
 import copy
 import gzip
 import json
+import re
 import sys
 import unittest
 from pathlib import Path
@@ -525,13 +526,26 @@ class SourceLoaderTests(unittest.TestCase):
         self.assertTrue(ja_sources.is_practice_char("一"))
         self.assertFalse(ja_sources.is_practice_char("。"))
         self.assertFalse(ja_sources.is_practice_char("1"))
-        self.assertEqual(ja_sources.kana_metadata("あ"), ("a", "hiragana a"))
-        self.assertEqual(ja_sources.kana_metadata("ア"), ("a", "katakana a"))
-        self.assertEqual(ja_sources.kana_metadata("ゃ")[0], "ya")
-        self.assertEqual(ja_sources.kana_metadata("々"), ("repetition", "kanji repetition mark"))
+        self.assertEqual(ja_sources.kana_metadata("あ"), ("あ", "hiragana a"))
+        self.assertEqual(ja_sources.kana_metadata("ア"), ("ア", "katakana a"))
+        self.assertEqual(ja_sources.kana_metadata("ゃ")[0], "ゃ")
+        self.assertEqual(ja_sources.kana_metadata("々"), ("々", "kanji repetition mark"))
         for glyph in ja_sources.KANA_GLYPHS:
             reading, meaning = ja_sources.kana_metadata(glyph)
             self.assertTrue(reading and meaning, glyph)
+
+    def test_ja_sources_romaji_to_kana(self):
+        self.assertEqual(ja_sources.romaji_to_kana("SHUTSU"), "しゅつ")
+        self.assertEqual(ja_sources.romaji_to_kana("YASU.MU"), "やす.む")
+        self.assertEqual(ja_sources.romaji_to_kana("-DERU"), "-でる")
+        self.assertEqual(ja_sources.romaji_to_kana("GAKKOU"), "がっこう")
+        self.assertEqual(ja_sources.romaji_to_kana("NIPPON"), "にっぽん")
+        self.assertEqual(ja_sources.romaji_to_kana("TOU"), "とう")
+        self.assertEqual(ja_sources.romaji_to_kana(""), "")
+        # Already-kana input passes through unchanged.
+        self.assertEqual(ja_sources.romaji_to_kana("あいう"), "あいう")
+        with self.assertRaises(normalize.PipelineError):
+            ja_sources.romaji_to_kana("QZX")  # not convertible
 
     def test_ja_sources_furigana_to_kana(self):
         self.assertEqual(ja_sources.furigana_to_kana("{私|わたし}は{学生|がくせい}です。"), "わたしはがくせいです。")
@@ -753,7 +767,7 @@ class BundleTests(unittest.TestCase):
         self.assertEqual(sum(1 for i in ids if i in curated_kana_ids), 10)
         self.assertIn("ja-c-n5-ichi", ids)
         by_id = {c["id"]: c for c in bundle["characters"]}
-        self.assertEqual(by_id["ja-c-n5-ichi"]["reading"], "いち · ichi")
+        self.assertEqual(by_id["ja-c-n5-ichi"]["reading"], "いち")
         self.assertEqual(by_id["ja-c-n4-u72ac"]["levelId"], "ja-n4")
         self.assertIn("on:", by_id["ja-c-n4-u72ac"]["reading"])
         self.assertIn("kun:", by_id["ja-c-n4-u72ac"]["reading"])
@@ -937,6 +951,142 @@ class ZhSourcesTests(unittest.TestCase):
         }]
         self.assertEqual(zh_sources.parse_hsk_entries(1, no_freq)[0]["frequency"], 1_000_000)
 
+    def test_parse_hsk_entries_skips_surname_variant_and_bound_forms(self):
+        raw = [
+            {
+                "simplified": "都",
+                "forms": [
+                    {"transcriptions": {"pinyin": "Dū"}, "meanings": ["surname Du"]},
+                    {"transcriptions": {"pinyin": "dōu"}, "meanings": ["all; both; entirely", "already"]},
+                    {"transcriptions": {"pinyin": "dū"}, "meanings": ["capital city"]},
+                ],
+            },
+            {
+                "simplified": "还",
+                "forms": [
+                    {"transcriptions": {"pinyin": "Huán"}, "meanings": ["surname Huan"]},
+                    {"transcriptions": {"pinyin": "hái"}, "meanings": ["still; yet", "also"]},
+                ],
+            },
+            {
+                "simplified": "冷",
+                "forms": [
+                    {"transcriptions": {"pinyin": "Lěng"}, "meanings": ["surname Leng"]},
+                    {"transcriptions": {"pinyin": "lěng"}, "meanings": ["cold"]},
+                ],
+            },
+            {
+                "simplified": "干",
+                "forms": [
+                    {"transcriptions": {"pinyin": "gān"}, "meanings": ["old variant of 干"]},
+                    {"transcriptions": {"pinyin": "gàn"}, "meanings": ["to do; to work"]},
+                ],
+            },
+            {
+                "simplified": "成功",
+                "forms": [
+                    {"transcriptions": {"pinyin": "Chéng gōng"}, "meanings": ["Chenggong town"]},
+                    {"transcriptions": {"pinyin": "chéng gōng"}, "meanings": ["success"]},
+                ],
+            },
+        ]
+        parsed = {row["simplified"]: (row["pinyin"], row["meaning"]) for row in zh_sources.parse_hsk_entries(1, raw)}
+        self.assertEqual(parsed["都"], ("dōu", "all; both; entirely"))
+        self.assertEqual(parsed["还"], ("hái", "still; yet; also"))
+        self.assertEqual(parsed["冷"], ("lěng", "cold"))
+        self.assertEqual(parsed["干"], ("gàn", "to do; to work; to manage"))
+        self.assertEqual(parsed["成功"], ("chéng gōng", "success"))
+
+    def test_parse_hsk_entries_uses_unihan_reading_for_single_characters(self):
+        raw = [{
+            "simplified": "读",
+            "forms": [
+                {"transcriptions": {"pinyin": "dòu"}, "meanings": ["comma"]},
+                {"transcriptions": {"pinyin": "dú"}, "meanings": ["to read out; to read aloud"]},
+            ],
+        }]
+        without = zh_sources.parse_hsk_entries(1, raw)[0]
+        self.assertEqual((without["pinyin"], without["meaning"]), ("dòu", "comma"))
+        unihan = {"读": {"reading": "dú", "meaning": "read"}}
+        with_unihan = zh_sources.parse_hsk_entries(1, raw, unihan=unihan)[0]
+        self.assertEqual((with_unihan["pinyin"], with_unihan["meaning"]), ("dú", "to read out; to read aloud"))
+
+    def test_parse_hsk_entries_respects_curated_overrides(self):
+        raw = [
+            {
+                "simplified": "着",
+                "forms": [
+                    {"transcriptions": {"pinyin": "zhāo"}, "meanings": ["(chess) move"]},
+                    {"transcriptions": {"pinyin": "zhe"}, "meanings": ["aspect particle"]},
+                ],
+            },
+            {
+                "simplified": "长",
+                "forms": [
+                    {"transcriptions": {"pinyin": "zhǎng"}, "meanings": ["chief"]},
+                    {"transcriptions": {"pinyin": "cháng"}, "meanings": ["length"]},
+                ],
+            },
+            {
+                "simplified": "超市",
+                "forms": [
+                    {"transcriptions": {"pinyin": "chāo shì"}, "meanings": ["supermarket (abbr. for 超级市场)"]},
+                ],
+            },
+            {
+                "simplified": "老板",
+                "forms": [
+                    {"transcriptions": {"pinyin": "lǎo bǎn"}, "meanings": ["variant of 老板"]},
+                ],
+            },
+            {
+                "simplified": "丑",
+                "forms": [
+                    {"transcriptions": {"pinyin": "Chǒu"}, "meanings": ["surname Chou"]},
+                    {"transcriptions": {"pinyin": "chǒu"}, "meanings": ["clown"]},
+                ],
+            },
+        ]
+        parsed = {row["simplified"]: (row["pinyin"], row["meaning"]) for row in zh_sources.parse_hsk_entries(1, raw)}
+        self.assertEqual(parsed["着"], ("zhe", "aspect particle indicating action in progress or ongoing state"))
+        self.assertEqual(parsed["长"], ("cháng", "long; length"))
+        self.assertEqual(parsed["超市"], ("chāo shì", "supermarket"))
+        self.assertEqual(parsed["老板"], ("lǎo bǎn", "boss; business proprietor"))
+        self.assertEqual(parsed["丑"], ("chǒu", "shameful; ugly; disgraceful"))
+
+    def test_parse_hsk_entries_falls_back_when_every_form_is_suspicious(self):
+        raw = [{
+            "simplified": "某",
+            "forms": [
+                {"transcriptions": {"pinyin": "mǒu"}, "meanings": ["surname Mou"]},
+                {"transcriptions": {"pinyin": "mǒu"}, "meanings": ["abbr. for something"]},
+            ],
+        }]
+        parsed = zh_sources.parse_hsk_entries(1, raw)[0]
+        self.assertEqual((parsed["pinyin"], parsed["meaning"]), ("mǒu", "surname Mou"))
+
+    def test_clean_character_gloss_removes_dictionary_noise(self):
+        self.assertEqual(
+            zh_sources.clean_character_gloss("fish; surname; Kangxi radical 195"),
+            "fish",
+        )
+        self.assertEqual(
+            zh_sources.clean_character_gloss(
+                "woman, girl; feminine; Kangxi radical 38; 10th lunar mansion, "
+                "determinative star ε Aquarii (Albali)"
+            ),
+            "woman, girl; feminine",
+        )
+        self.assertEqual(
+            zh_sources.clean_character_gloss("to compare, liken; comparison; than; hexagram ䷇"),
+            "to compare, liken; comparison; than",
+        )
+        self.assertEqual(
+            zh_sources.clean_character_gloss("prefix for people's names; used in transliteration"),
+            "prefix for people's names",
+        )
+        self.assertEqual(zh_sources.clean_character_gloss("surname"), "surname")
+
     def test_parse_unihan_uses_first_reading_and_requires_gloss(self):
         text = "\n".join([
             "# comment",
@@ -1074,6 +1224,86 @@ class ShippedAssetsTests(unittest.TestCase):
         self.assertTrue(all(c["reading"].strip() and c["meaning"].strip() for c in bundle["characters"]))
         self.assertTrue(all(len(w["meaning"]) <= build_content.MEANING_LIMIT for w in bundle["words"]))
 
+    def test_shipped_zh_has_no_surname_or_variant_glosses(self):
+        bundle = self.bundles["zh"]
+        for word in bundle["words"]:
+            self.assertFalse(
+                zh_sources.is_suspicious_gloss(word["meaning"]),
+                (word["text"], word["meaning"]),
+            )
+        char_noise = re.compile(
+            r"(?i)\bsurname\b|kangxi|\bradical\b|\blunar mansion\b|\bhexagram\b|"
+            r"\bused in\b|\babbr\."
+        )
+        for character in bundle["characters"]:
+            self.assertIsNone(char_noise.search(character["meaning"]), (character["glyph"], character["meaning"]))
+
+    def test_shipped_zh_common_single_character_readings_and_glosses(self):
+        bundle = self.bundles["zh"]
+        chars = {c["glyph"]: c for c in bundle["characters"]}
+        words = {w["text"]: w for w in bundle["words"]}
+        char_expectations = {
+            "还": "hái",
+            "都": "dōu",
+            "长": "cháng / zhǎng",
+            "得": "dé / de / děi",
+            "着": "zhe",
+            "和": "hé",
+            "要": "yào",
+            "能": "néng",
+            "干": "gān / gàn",
+        }
+        for glyph, reading in char_expectations.items():
+            self.assertEqual(chars[glyph]["reading"], reading, glyph)
+        word_expectations = {
+            "还": ("hái", "still; yet; also"),
+            "都": ("dōu", "all; both; entirely"),
+            "长": ("cháng", "long; length"),
+            "得": ("dé", "to obtain; to get"),
+            "着": ("zhe", "aspect particle indicating action in progress or ongoing state"),
+            "和": ("hé", "and; together with"),
+            "要": ("yào", "to want; to need; to ask for"),
+            "能": ("néng", "can; to be able to"),
+            "东西": ("dōng xi", "thing; stuff"),
+            "多少": ("duō shao", "how much; how many"),
+            "大夫": ("dài fu", "doctor; physician"),
+            "地方": ("dì fang", "place; area; room"),
+            "故事": ("gù shi", "story; tale"),
+            "便宜": ("pián yi", "cheap; inexpensive"),
+            "告诉": ("gào su", "to tell; to inform"),
+            "老板": ("lǎo bǎn", "boss; business proprietor"),
+            "丑": ("chǒu", "shameful; ugly; disgraceful"),
+            "底": ("dǐ", "bottom; base; background"),
+            "节": ("jié", "joint; node; section; festival"),
+        }
+        for text, (reading, meaning) in word_expectations.items():
+            self.assertEqual((words[text]["reading"], words[text]["meaning"]), (reading, meaning), text)
+
+    def test_shipped_zh_derived_characters_use_first_unihan_reading(self):
+        cache = zh_sources.DEFAULT_RAW / "unihan" / "Unihan.zip"
+        if not cache.exists():
+            self.skipTest("Unihan cache not present")
+        unihan = zh_sources.load_unihan(offline=True)
+        bundle = self.bundles["zh"]
+        checked = 0
+        for character in bundle["characters"]:
+            if "-u" not in character["id"]:
+                continue  # hand-written starter character
+            glyph = character["glyph"]
+            expected = zh_sources.CHAR_READING_OVERRIDES.get(glyph, unihan[glyph]["reading"])
+            self.assertEqual(character["reading"], expected, glyph)
+            if glyph in zh_sources.CHAR_MEANING_OVERRIDES:
+                expected_meaning = zh_sources.CHAR_MEANING_OVERRIDES[glyph]
+            else:
+                expected_meaning = zh_sources.clean_character_gloss(unihan[glyph]["meaning"])
+            self.assertEqual(
+                character["meaning"],
+                build_content._truncate(expected_meaning),
+                glyph,
+            )
+            checked += 1
+        self.assertGreater(checked, 2500)
+
     def test_shipped_ja_has_kana_kanji_and_no_shared_zh_data(self):
         bundle = self.bundles["ja"]
         zh_ids = {c["id"] for c in self.bundles["zh"]["characters"]}
@@ -1112,6 +1342,64 @@ class ShippedAssetsTests(unittest.TestCase):
         self.assertTrue(all(w["reading"].strip() for w in bundle["words"]))
         for sentence in bundle["sentences"]:
             self.assertTrue(sentence["reading"].strip())
+
+    def test_shipped_ja_readings_are_kana_only(self):
+        bundle = self.bundles["ja"]
+        for char in bundle["characters"]:
+            reading = char["reading"]
+            # The intentional "on:"/"kun:" labels are ASCII, but the readings
+            # themselves must be kana (no romaji left over).
+            body = reading.replace("on:", "").replace("kun:", "")
+            self.assertFalse(re.search(r"[A-Za-z]", body), f"{char['id']}: {reading!r}")
+        # Curated kana characters are their own reading aid.
+        by_id = {c["id"]: c for c in bundle["characters"]}
+        self.assertEqual(by_id["ja-c-kana-a-h"]["reading"], "あ")
+        self.assertEqual(by_id["ja-c-kana-a-k"]["reading"], "ア")
+
+    def test_shipped_ko_syllable_meanings_not_placeholders(self):
+        bundle = self.bundles["ko"]
+        chars = {c["glyph"]: c for c in bundle["characters"]}
+        # No syllable keeps the degraded "X syllable" placeholder.
+        for glyph, char in chars.items():
+            if 0xAC00 <= ord(glyph) <= 0xD7A3:
+                self.assertNotEqual(char["meaning"], f"{char['reading']} syllable")
+                self.assertNotIn(" syllable", char["meaning"])
+        # Jamo keep their jamo names.
+        self.assertEqual(chars["ㄱ"]["meaning"], "giyeok consonant")
+        self.assertEqual(chars["ㅏ"]["meaning"], "a vowel")
+        # Curated starters get context/decomposition meanings now.
+        self.assertNotEqual(chars["가"]["meaning"], "ga syllable")
+        self.assertNotEqual(chars["바"]["meaning"], "ba syllable")
+
+    def test_shipped_every_character_has_covering_word(self):
+        for lang in ("ja", "ko"):
+            bundle = self.bundles[lang]
+            used = {ch for w in bundle["words"] for ch in w["text"]}
+            uncovered = [
+                c
+                for c in bundle["characters"]
+                if (
+                    (lang == "ja" and ja_sources.is_practice_char(c["glyph"]))
+                    or (lang == "ko" and build_content._is_hangul_practice(c["glyph"]))
+                )
+                and c["glyph"] not in used
+            ]
+            self.assertEqual(
+                uncovered,
+                [],
+                f"{lang}: {len(uncovered)} characters have no covering word",
+            )
+            # Fallback words use the deterministic ja-w-c-u<hex> / ko-w-c-u<hex> ids.
+            prefix = "ja-w-c-u" if lang == "ja" else "ko-w-c-u"
+            for char in bundle["characters"]:
+                glyph = char["glyph"]
+                is_practice = (
+                    ja_sources.is_practice_char(glyph)
+                    if lang == "ja"
+                    else build_content._is_hangul_practice(glyph)
+                )
+                if is_practice and glyph not in used:
+                    self.assertIn(f"{prefix}{ord(glyph):04x}", {w["id"] for w in bundle["words"]})
 
     def test_attribution_mentions_all_licenses(self):
         path = self.assets / "ATTRIBUTION.txt"

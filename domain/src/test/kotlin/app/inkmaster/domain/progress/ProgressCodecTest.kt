@@ -11,7 +11,7 @@ class ProgressCodecTest {
 
     private val archive = ProgressArchive(
         exportedAtMillis = 1_766_000_000_000L,
-        appVersion = "0.2.0",
+        appVersion = "0.3.0",
         items = listOf(
             CharacterProgress(
                 contentId = "zh:char:一",
@@ -44,7 +44,7 @@ class ProgressCodecTest {
     fun `export produces versioned json`() {
         val json = ProgressCodec.encode(archive)
         assertTrue(json.contains("\"schemaVersion\": 1"))
-        assertTrue(json.contains("\"appVersion\": \"0.2.0\""))
+        assertTrue(json.contains("\"appVersion\": \"0.3.0\""))
         assertTrue(json.contains("zh:char:一"))
         assertTrue(json.contains("ja:char:一"))
     }

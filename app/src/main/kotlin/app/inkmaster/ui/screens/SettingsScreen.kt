@@ -1,6 +1,9 @@
 package app.inkmaster.ui.screens
 
+import android.Manifest
+import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -19,7 +22,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.inkmaster.data.AppSettings
 import app.inkmaster.data.GhostStage
@@ -66,9 +72,25 @@ fun SettingsScreen(
     onImport: (Uri) -> Unit
 ) {
     val colors = LocalInkColors.current
+    val context = LocalContext.current
     var confirmReset by remember { mutableStateOf(false) }
+    var notificationsBlocked by remember { mutableStateOf(false) }
+    val hasNotificationPermission = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+        context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) ==
+        PackageManager.PERMISSION_GRANTED
     val currentCalibration = remember(settings) {
         Calibration(settings.calibrationOffsetX, settings.calibrationOffsetY, settings.calibrationScale)
+    }
+
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            notificationsBlocked = false
+            onSettingsChange(settings.copy(remindersEnabled = true))
+        } else {
+            notificationsBlocked = true
+        }
     }
 
     val exportLauncher = rememberLauncherForActivityResult(
@@ -273,6 +295,58 @@ fun SettingsScreen(
                 }
             }
 
+            // Reminders
+            SectionHeader(title = "Reminders")
+            SettingsCard {
+                SwitchRow(
+                    title = "Daily practice reminder",
+                    subtitle = "One quiet notification a day, at a time you choose, to review due characters.",
+                    checked = settings.remindersEnabled,
+                    onCheckedChange = { checked ->
+                        if (!checked) {
+                            notificationsBlocked = false
+                            onSettingsChange(settings.copy(remindersEnabled = false))
+                        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !hasNotificationPermission) {
+                            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                        } else {
+                            notificationsBlocked = false
+                            onSettingsChange(settings.copy(remindersEnabled = true))
+                        }
+                    }
+                )
+                if (settings.remindersEnabled) {
+                    CardDivider()
+                    SettingLabel("Reminder time")
+                    val presets = listOf(
+                        (8 to 0) to "8 AM",
+                        (12 to 0) to "Noon",
+                        (19 to 0) to "7 PM",
+                        (21 to 0) to "9 PM"
+                    )
+                    SegmentedOptions(
+                        options = presets,
+                        selected = settings.reminderHour to settings.reminderMinute,
+                        onSelect = { (hour, minute) ->
+                            onSettingsChange(
+                                settings.copy(reminderHour = hour, reminderMinute = minute)
+                            )
+                        }
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        text = "Reminders are scheduled on this device only. Android may delay them by a few minutes to save battery.",
+                        style = MaterialTheme.typography.caption,
+                        color = colors.inkMuted
+                    )
+                }
+                if (notificationsBlocked || (settings.remindersEnabled && !hasNotificationPermission)) {
+                    Spacer(Modifier.height(6.dp))
+                    NoticeCard(
+                        text = "Notifications are off for Ink Master, so reminders cannot appear. Allow notifications in system settings, then turn the reminder on again."
+                    )
+                }
+            }
+
             // Data
             SectionHeader(title = "Data")
             SettingsCard {
@@ -285,6 +359,10 @@ fun SettingsScreen(
                         text = "Progress stays on this device. Export writes one JSON file with every language; import merges newer records and never rolls progress back.",
                         style = MaterialTheme.typography.caption,
                         color = colors.inkMuted
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    NoticeCard(
+                        text = "Reinstalling or uninstalling Ink Master erases saved progress, because Android backup is turned off. Export a backup before you uninstall or reinstall."
                     )
                     Spacer(Modifier.height(12.dp))
                     SecondaryButton(
@@ -338,15 +416,27 @@ fun SettingsScreen(
                     NoticeCard(
                         text = "Ink Master works fully offline. There are no accounts, ads, analytics, or network permission. Everything stays on this device."
                     )
+                    Spacer(Modifier.height(8.dp))
+                    NoticeCard(
+                        text = "Read-aloud uses your device's built-in text-to-speech voice and the app requests no network permission. Offline voices are preferred; if none is installed for a language, audio depends on the device's text-to-speech engine."
+                    )
                     Spacer(Modifier.height(12.dp))
                     Text(
-                        text = "Version 0.2.0",
+                        text = "Version 0.3.0",
                         style = MaterialTheme.typography.caption,
                         color = colors.inkMuted
                     )
                 }
             }
 
+            Spacer(Modifier.height(20.dp))
+            Text(
+                text = "Developed by Mohamed yahia",
+                style = MaterialTheme.typography.caption,
+                color = colors.inkMuted,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth()
+            )
             Spacer(Modifier.height(28.dp))
         }
     }

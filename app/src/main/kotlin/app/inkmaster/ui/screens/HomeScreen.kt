@@ -88,20 +88,37 @@ fun HomeScreen(
     attempts: List<AttemptRecord>,
     nowMillis: Long,
     onLanguageChange: (LanguageId) -> Unit,
+    onOpenSearch: () -> Unit,
     onOpenProgress: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenLevel: (Level) -> Unit,
-    onStartCharacter: (level: Level, queue: List<String>, startIndex: Int) -> Unit
+    onStartCharacter: (level: Level, queue: List<String>, startIndex: Int) -> Unit,
+    onStartListen: (queue: List<String>, startIndex: Int) -> Unit
 ) {
     val colors = LocalInkColors.current
     val zone = remember { ZoneId.systemDefault() }
     val todayCount = remember(attempts, nowMillis) { Stats.todayCount(attempts, nowMillis, zone) }
     val minutesToday = remember(todayCount) { Stats.minutesFor(todayCount) }
     val knownIds = remember(bundle) { bundle.characters.map { it.id }.toSet() }
-    val due = remember(progress, nowMillis, knownIds) { Stats.dueReviews(progress, nowMillis, knownIds) }
+    val dueQueue = remember(progress, nowMillis, knownIds) {
+        Stats.dueReviewIds(progress, nowMillis, knownIds)
+    }
+    val due = dueQueue.size
 
     val continueTarget = remember(bundle, progressById, progress) {
         findContinueTarget(bundle, progress, progressById)
+    }
+    val listenQueue = remember(dueQueue, continueTarget) {
+        if (dueQueue.isNotEmpty()) dueQueue else continueTarget?.queue.orEmpty()
+    }
+    val listenIndex = remember(dueQueue, continueTarget, listenQueue) {
+        if (dueQueue.isNotEmpty()) {
+            0
+        } else if (continueTarget != null && continueTarget.queue.isNotEmpty()) {
+            continueTarget.index.coerceIn(0, continueTarget.queue.lastIndex)
+        } else {
+            0
+        }
     }
 
     Column(
@@ -139,6 +156,7 @@ fun HomeScreen(
                 modifier = Modifier.weight(1f)
             )
             LanguageChip(current = settings.language, onSelect = onLanguageChange)
+            InkIconButton(icon = InkIcons.Search, contentDescription = "Search", onClick = onOpenSearch)
             InkIconButton(icon = InkIcons.Chart, contentDescription = "Progress", onClick = onOpenProgress)
             InkIconButton(icon = InkIcons.Settings, contentDescription = "Settings", onClick = onOpenSettings)
         }
@@ -179,6 +197,14 @@ fun HomeScreen(
             }
 
             DailyGoalCard(todayCount = todayCount, dailyGoal = settings.dailyGoal)
+
+            if (listenQueue.isNotEmpty()) {
+                Spacer(Modifier.height(12.dp))
+                ListenAndWriteCard(
+                    dueCount = dueQueue.size,
+                    onClick = { onStartListen(listenQueue, listenIndex) }
+                )
+            }
 
             SectionHeader(title = "Levels")
             val sortedLevels = bundle.levels.sortedBy { it.order }
@@ -330,6 +356,50 @@ private fun DailyGoalCard(todayCount: Int, dailyGoal: Int) {
                 Spacer(Modifier.height(8.dp))
                 ProgressBar(progress = fraction, height = 5.dp)
             }
+        }
+    }
+}
+
+@Composable
+private fun ListenAndWriteCard(dueCount: Int, onClick: () -> Unit) {
+    val colors = LocalInkColors.current
+    InkCard(onClick = onClick, padding = PaddingValues(16.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                modifier = Modifier
+                    .size(48.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(colors.accentSoft),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    InkIcons.Speaker,
+                    contentDescription = null,
+                    tint = colors.onAccentSoft,
+                    modifier = Modifier.size(24.dp)
+                )
+            }
+            Spacer(Modifier.width(14.dp))
+            Column(Modifier.weight(1f)) {
+                Text("Listen & write", style = MaterialTheme.typography.title, color = colors.ink)
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = if (dueCount > 0) {
+                        "$dueCount due ${if (dueCount == 1) "review" else "reviews"} · hear it, then write it"
+                    } else {
+                        "Hear a character, then write it from memory"
+                    },
+                    style = MaterialTheme.typography.caption,
+                    color = colors.inkSecondary
+                )
+            }
+            Spacer(Modifier.width(8.dp))
+            Icon(
+                InkIcons.Chevron,
+                contentDescription = null,
+                tint = colors.inkMuted,
+                modifier = Modifier.size(18.dp)
+            )
         }
     }
 }

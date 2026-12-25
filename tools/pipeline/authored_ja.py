@@ -11,70 +11,71 @@ from __future__ import annotations
 
 from typing import Any
 
-# Existing v0.1.0 kana characters keep their IDs, readings and meanings.
+# Existing v0.1.0 kana characters keep their IDs and meanings. A kana
+# character is its own reading aid (glyph itself), never romanisation.
 JA_KANA = [
-    ("a-h", "あ", "a", "hiragana a"),
-    ("i-h", "い", "i", "hiragana i"),
-    ("u-h", "う", "u", "hiragana u"),
-    ("e-h", "え", "e", "hiragana e"),
-    ("o-h", "お", "o", "hiragana o"),
-    ("a-k", "ア", "a", "katakana a"),
-    ("i-k", "イ", "i", "katakana i"),
-    ("u-k", "ウ", "u", "katakana u"),
-    ("e-k", "エ", "e", "katakana e"),
-    ("o-k", "オ", "o", "katakana o"),
+    ("a-h", "あ", "あ", "hiragana a"),
+    ("i-h", "い", "い", "hiragana i"),
+    ("u-h", "う", "う", "hiragana u"),
+    ("e-h", "え", "え", "hiragana e"),
+    ("o-h", "お", "お", "hiragana o"),
+    ("a-k", "ア", "ア", "katakana a"),
+    ("i-k", "イ", "イ", "katakana i"),
+    ("u-k", "ウ", "ウ", "katakana u"),
+    ("e-k", "エ", "エ", "katakana e"),
+    ("o-k", "オ", "オ", "katakana o"),
 ]
 
 # Existing v0.1.0 N5 kanji keep their IDs, levels, readings and meanings.
 JA_N5 = [
-    ("ichi", "一", "いち · ichi", "one"),
-    ("ni", "二", "に · ni", "two"),
-    ("san", "三", "さん · san", "three"),
-    ("nichi", "日", "にち · nichi", "sun, day"),
-    ("tsuki", "月", "つき · tsuki", "moon"),
-    ("yama", "山", "やま · yama", "mountain"),
-    ("kawa", "川", "かわ · kawa", "river"),
-    ("kuchi", "口", "くち · kuchi", "mouth"),
-    ("hito", "人", "ひと · hito", "person"),
-    ("dai", "大", "だい · dai", "big"),
+    ("ichi", "一", "いち", "one"),
+    ("ni", "二", "に", "two"),
+    ("san", "三", "さん", "three"),
+    ("nichi", "日", "にち", "sun, day"),
+    ("tsuki", "月", "つき", "moon"),
+    ("yama", "山", "やま", "mountain"),
+    ("kawa", "川", "かわ", "river"),
+    ("kuchi", "口", "くち", "mouth"),
+    ("hito", "人", "ひと", "person"),
+    ("dai", "大", "だい", "big"),
 ]
 
-# Kana-level curated words. The readings use the same "kana · romaji" style as
+# Kana-level curated words. The readings use the same "kana" style as
 # the rest of the pack. All ten texts are in OpenJLPT too, so the builder skips
 # the duplicate OpenJLPT entries and keeps these curated IDs.
 JA_KANA_WORDS = [
-    ("asa", "ja-kana", "あさ", "あさ · asa", "morning"),
-    ("ie", "ja-kana", "いえ", "いえ · ie", "house"),
-    ("umi", "ja-kana", "うみ", "うみ · umi", "sea"),
-    ("eki", "ja-kana", "えき", "えき · eki", "station"),
-    ("okane", "ja-kana", "おかね", "おかね · okane", "money"),
-    ("pan", "ja-kana", "パン", "パン · pan", "bread"),
-    ("terebi", "ja-kana", "テレビ", "テレビ · terebi", "television"),
-    ("kasa", "ja-kana", "かさ", "かさ · kasa", "umbrella"),
-    ("sakana", "ja-kana", "さかな", "さかな · sakana", "fish"),
-    ("neko", "ja-kana", "ねこ", "ねこ · neko", "cat"),
+    ("asa", "ja-kana", "あさ", "あさ", "morning"),
+    ("ie", "ja-kana", "いえ", "いえ", "house"),
+    ("umi", "ja-kana", "うみ", "うみ", "sea"),
+    ("eki", "ja-kana", "えき", "えき", "station"),
+    ("okane", "ja-kana", "おかね", "おかね", "money"),
+    ("pan", "ja-kana", "パン", "パン", "bread"),
+    ("terebi", "ja-kana", "テレビ", "テレビ", "television"),
+    ("kasa", "ja-kana", "かさ", "かさ", "umbrella"),
+    ("sakana", "ja-kana", "さかな", "さかな", "fish"),
+    ("neko", "ja-kana", "ねこ", "ねこ", "cat"),
 ]
 
 # Existing v0.1.0 curated words are preserved; their texts are skipped when
 # merging OpenJLPT. 山川 and 三人 are not in OpenJLPT, so they stay curated only.
 JA_WORDS = [
-    ("ja-w-ichinichi", "ja-n5", "一日", "いちにち · ichinichi", "one day"),
-    ("ja-w-otona", "ja-n5", "大人", "おとな · otona", "adult"),
-    ("ja-w-yamakawa", "ja-n5", "山川", "やまかわ · yamakawa", "mountains and rivers"),
-    ("ja-w-sannin", "ja-n5", "三人", "さんにん · sannin", "three people"),
+    ("ja-w-ichinichi", "ja-n5", "一日", "いちにち", "one day"),
+    ("ja-w-otona", "ja-n5", "大人", "おとな", "adult"),
+    ("ja-w-yamakawa", "ja-n5", "山川", "やまかわ", "mountains and rivers"),
+    ("ja-w-sannin", "ja-n5", "三人", "さんにん", "three people"),
 ]
 
 JA_KANA_SENTENCES = [
-    ("ja-s-kana-ohayou", "ja-kana", "おはよう。", "おはよう。 · ohayou.", "Good morning."),
-    ("ja-s-kana-arigatou", "ja-kana", "ありがとう。", "ありがとう。 · arigatou.", "Thank you."),
-    ("ja-s-kana-koreie", "ja-kana", "これはいえです。", "これはいえです。 · kore wa ie desu.", "This is a house."),
-    ("ja-s-kana-umikirei", "ja-kana", "うみはきれいです。", "うみはきれいです。 · umi wa kirei desu.", "The sea is beautiful."),
-    ("ja-s-kana-terebi", "ja-kana", "テレビをみます。", "テレビをみます。 · terebi o mimasu.", "I watch television."),
+    ("ja-s-kana-ohayou", "ja-kana", "おはよう。", "おはよう。", "Good morning."),
+    ("ja-s-kana-arigatou", "ja-kana", "ありがとう。", "ありがとう。", "Thank you."),
+    ("ja-s-kana-koreie", "ja-kana", "これはいえです。", "これはいえです。", "This is a house."),
+    ("ja-s-kana-umikirei", "ja-kana", "うみはきれいです。", "うみはきれいです。", "The sea is beautiful."),
+    ("ja-s-kana-terebi", "ja-kana", "テレビをみます。", "テレビをみます。", "I watch television."),
 ]
 
 JA_SENTENCES = [
-    ("ja-s-people", "ja-n5", "一人、二人、三人。", "ひとり、ふたり、さんにん。 · hitori, futari, sannin.", "One person, two people, three people."),
-    ("ja-s-nature", "ja-n5", "山、川、口、人。", "やま、かわ、くち、ひと。 · yama, kawa, kuchi, hito.", "Mountain, river, mouth, person."),
+    ("ja-s-people", "ja-n5", "一人、二人、三人。", "ひとり、ふたり、さんにん。", "One person, two people, three people."),
+    ("ja-s-nature", "ja-n5", "山、川、口、人。", "やま、かわ、くち、ひと。", "Mountain, river, mouth, person."),
 ]
 
 

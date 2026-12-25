@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import io
 import json
+import re
 import time
 import urllib.request
 import zipfile
@@ -36,6 +37,161 @@ UNIHAN_VERSION = "16.0.0"
 UNIHAN_URL = "https://www.unicode.org/Public/{version}/ucd/Unihan.zip"
 
 DEFAULT_RAW = Path(__file__).resolve().parent / "data" / "raw"
+
+# Glosses that describe a surname, a variant/abbreviation or a bound morpheme
+# rather than the word itself. Raw HSK forms often list these before the common
+# sense (for example 都 starts with "Dū / surname Du"), so they are skipped.
+SUSPICIOUS_GLOSS = re.compile(
+    r"(?i)\bsurname\b|\bvariant of\b|\bold variant\b|\bused in\b|\bused as\b|\babbr\.|"
+    r"\bsee also\b|\barchaic\b"
+)
+
+# Noise segments appended to Unihan character definitions (dictionary indexes,
+# astronomy and divination trivia).
+CHARACTER_GLOSS_NOISE = re.compile(
+    r"(?i)\bsurname\b|kangxi|\bradical\b|\blunar mansion\b|\bhexagram\b"
+)
+
+# Curated reading/gloss picks for words whose HSK forms are ambiguous, rare or
+# misleading out of context. Keys are simplified words; values are (pinyin,
+# meaning). Everything not listed is selected algorithmically below.
+HSK_WORD_OVERRIDES: dict[str, tuple[str, str]] = {
+    # Common single-character words with several readings or senses.
+    "还": ("hái", "still; yet; also"),
+    "都": ("dōu", "all; both; entirely"),
+    "长": ("cháng", "long; length"),
+    "得": ("dé", "to obtain; to get"),
+    "着": ("zhe", "aspect particle indicating action in progress or ongoing state"),
+    "和": ("hé", "and; together with"),
+    "要": ("yào", "to want; to need; to ask for"),
+    "能": ("néng", "can; to be able to"),
+    "干": ("gàn", "to do; to work; to manage"),
+    "差": ("chà", "different; wrong; to fall short; not up to standard"),
+    "钟": ("zhōng", "clock; bell"),
+    "咸": ("xián", "salted; salty"),
+    "项": ("xiàng", "item; thing; term"),
+    "台": ("tái", "desk; table; platform"),
+    "里": ("lǐ", "inside; interior"),
+    "便": ("biàn", "convenient; informal; plain"),
+    "切": ("qiē", "to cut; to slice"),
+    "倒": ("dǎo", "to fall; to collapse"),
+    "教": ("jiāo", "to teach"),
+    "喂": ("wèi", "hello; hey; to feed"),
+    "熨": ("yùn", "an iron; to iron"),
+    "嗯": ("en", "interjection indicating approval, appreciation or agreement"),
+    "岁": ("suì", "years old"),
+    "铺": ("pù", "store; shop"),
+    "露": ("lù", "dew; to show; to reveal"),
+    "底": ("dǐ", "bottom; base; background"),
+    "丑": ("chǒu", "shameful; ugly; disgraceful"),
+    "号": ("hào", "number; mark; sign; business establishment"),
+    "钱": ("qián", "money; coin"),
+    "张": ("zhāng", "to open up; sheet; classifier for flat objects"),
+    "节": ("jié", "joint; node; section; festival"),
+    # Multi-character words whose raw first form/sense is misleading.
+    "东西": ("dōng xi", "thing; stuff"),
+    "多少": ("duō shao", "how much; how many"),
+    "大夫": ("dài fu", "doctor; physician"),
+    "地方": ("dì fang", "place; area; room"),
+    "故事": ("gù shi", "story; tale"),
+    "便宜": ("pián yi", "cheap; inexpensive"),
+    "告诉": ("gào su", "to tell; to inform"),
+    "家伙": ("jiā huo", "guy; fellow; tool"),
+    "老板": ("lǎo bǎn", "boss; business proprietor"),
+    "超市": ("chāo shì", "supermarket"),
+    "亚洲": ("Yà zhōu", "Asia"),
+    "欧洲": ("Oū zhōu", "Europe"),
+    "高考": ("gāo kǎo", "college entrance exam"),
+    "纪录": ("jì lù", "record; note"),
+    "大厦": ("dà shà", "large building; mansion"),
+    "啰唆": ("luō suo", "verbose; talkative"),
+    "贤惠": ("xián huì", "virtuous; kind and wise (of a woman)"),
+}
+
+# Character readings where the single most common reading is not enough for a
+# learner who only sees the character on its own.
+CHAR_READING_OVERRIDES: dict[str, str] = {
+    "长": "cháng / zhǎng",
+    "得": "dé / de / děi",
+    "干": "gān / gàn",
+}
+
+# Character glosses where Unihan's first definition is misleading or missing the
+# everyday sense for learners (the reading still comes from Unihan/overrides).
+CHAR_MEANING_OVERRIDES: dict[str, str] = {
+    "着": "aspect particle indicating action in progress or ongoing state; to touch; to wear",
+    "干": "dry; to do; to work; stem",
+    "丑": "shameful; ugly; disgraceful",
+    "范": "pattern; model; example",
+    "涂": "to smear; to spread; to paint",
+    "里": "inside; interior; village; unit of distance",
+}
+
+
+def is_suspicious_gloss(meaning: str) -> bool:
+    """Return True when a gloss describes a surname, variant or bound form."""
+    return bool(SUSPICIOUS_GLOSS.search(meaning or ""))
+
+
+def clean_character_gloss(meaning: str) -> str:
+    """Drop dictionary-noise segments (surnames, radicals, lunar mansions)."""
+    kept = []
+    for segment in (meaning or "").split(";"):
+        part = segment.strip()
+        if part and not CHARACTER_GLOSS_NOISE.search(part) and not is_suspicious_gloss(part):
+            kept.append(part)
+    if not kept:
+        return (meaning or "").strip()
+    return "; ".join(kept)
+
+
+def _select_hsk_form(
+    entry: dict[str, Any],
+    unihan: dict[str, dict[str, str]] | None = None,
+) -> tuple[str, str]:
+    """Pick the most learner-appropriate pinyin and gloss for one HSK entry."""
+    simplified = str(entry.get("simplified", "")).strip()
+    override = HSK_WORD_OVERRIDES.get(simplified)
+    if override is not None:
+        return override
+
+    forms = []
+    for form in entry.get("forms") or []:
+        pinyin = str((form.get("transcriptions") or {}).get("pinyin", "")).strip()
+        meanings = [str(m).strip() for m in (form.get("meanings") or []) if str(m).strip()]
+        if pinyin and meanings:
+            forms.append((pinyin, meanings))
+    if not forms:
+        raise PipelineError(f"HSK entry {simplified!r} is missing pinyin or a meaning: {entry!r}")
+
+    def is_lowercase(pinyin: str) -> bool:
+        return pinyin == pinyin.lower()
+
+    def clean_first(meanings: list[str]) -> bool:
+        return not is_suspicious_gloss(meanings[0])
+
+    ordered = list(forms)
+    if len(simplified) == 1 and unihan:
+        meta = unihan.get(simplified)
+        reading = str((meta or {}).get("reading", "")).strip().lower()
+        if reading:
+            matches = [item for item in forms if item[0].lower() == reading]
+            if matches:
+                ordered = matches + [item for item in forms if item not in matches]
+
+    lowercase_clean = [item for item in ordered if is_lowercase(item[0]) and clean_first(item[1])]
+    clean_forms = [item for item in ordered if clean_first(item[1])]
+    if lowercase_clean:
+        ordered = lowercase_clean + [item for item in ordered if item not in lowercase_clean]
+    elif clean_forms:
+        ordered = clean_forms + [item for item in ordered if item not in clean_forms]
+
+    for pinyin, meanings in ordered:
+        for meaning in meanings:
+            if not is_suspicious_gloss(meaning):
+                return pinyin, meaning
+    pinyin, meanings = ordered[0]
+    return pinyin, meanings[0]
 
 
 def _fetch(url: str, path: Path, *, offline: bool = False, retries: int = 3) -> bytes:
@@ -61,18 +217,21 @@ def _fetch(url: str, path: Path, *, offline: bool = False, retries: int = 3) -> 
     raise PipelineError(f"could not fetch {url}: {last_error}") from last_error
 
 
-def parse_hsk_entries(level: int, data: Sequence[dict[str, Any]]) -> list[dict[str, Any]]:
+def parse_hsk_entries(
+    level: int,
+    data: Sequence[dict[str, Any]],
+    unihan: dict[str, dict[str, str]] | None = None,
+) -> list[dict[str, Any]]:
     """Normalise one raw HSK word list into flat word records."""
     out: list[dict[str, Any]] = []
     for i, entry in enumerate(data):
         simplified = str(entry.get("simplified", "")).strip()
-        forms = entry.get("forms") or []
-        form = forms[0] if forms else {}
-        pinyin = str((form.get("transcriptions") or {}).get("pinyin", "")).strip()
-        meanings = form.get("meanings") or []
-        meaning = str(meanings[0]).strip() if meanings else ""
-        if not simplified or not pinyin or not meaning:
+        if not simplified:
             raise PipelineError(f"HSK level {level} entry {i} is missing text, pinyin or a meaning: {entry!r}")
+        try:
+            pinyin, meaning = _select_hsk_form(entry, unihan)
+        except PipelineError as exc:
+            raise PipelineError(f"HSK level {level} entry {i}: {exc}") from exc
         try:
             frequency = int(entry.get("frequency"))
         except (TypeError, ValueError):
@@ -92,8 +251,13 @@ def load_hsk_words(
     *,
     raw_dir: Path = DEFAULT_RAW,
     offline: bool = False,
+    unihan: dict[str, dict[str, str]] | None = None,
 ) -> list[dict[str, Any]]:
-    """Load the pinned HSK word lists, one flat record per word."""
+    """Load the pinned HSK word lists, one flat record per word.
+
+    When `unihan` is supplied, single-character words prefer the form matching
+    the character's first Unihan reading.
+    """
     words: list[dict[str, Any]] = []
     for level in levels:
         url = HSK_URL.format(repo=HSK_REPO, commit=HSK_COMMIT, level=level)
@@ -105,7 +269,7 @@ def load_hsk_words(
             raise PipelineError(f"HSK level {level} cache {path} is not valid JSON: {exc}") from exc
         if not isinstance(data, list) or not data:
             raise PipelineError(f"HSK level {level} cache {path} is not a non-empty list")
-        words.extend(parse_hsk_entries(level, data))
+        words.extend(parse_hsk_entries(level, data, unihan=unihan))
     return words
 
 

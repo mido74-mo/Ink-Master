@@ -120,7 +120,7 @@ Each feature has an ID, a priority, the phase that delivers it, and an acceptanc
 | X-06 | Hanja for Korean | PRD §13.3 |
 | X-07 | Traditional Chinese variant | HSK simplified only; could be P2 later |
 | X-08 | Widgets / lock-screen study | Distraction from core loop |
-| X-09 | TTS voice playback | Offline promise; on-device voices may download. Revisit after v1 |
+| X-09 | TTS voice playback | Offline promise; on-device voices may download. Revisit after v1. **Overridden in Phase 6 (v0.3.0) at the user's explicit request:** implemented as optional on-device read-aloud using the platform TTS engine, preferring installed offline voices, with no network permission added; Settings tells users audio depends on the device's TTS engine when no offline voice is installed. |
 | X-10 | Printable worksheets | Nice-to-have; P2 only if time remains |
 
 ---

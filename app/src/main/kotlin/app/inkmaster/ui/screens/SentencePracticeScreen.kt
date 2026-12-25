@@ -48,6 +48,8 @@ import app.inkmaster.practice.PracticeOutcome
 import app.inkmaster.practice.PracticeToolbar
 import app.inkmaster.practice.PracticeWorkspace
 import app.inkmaster.practice.rememberPracticeController
+import app.inkmaster.speech.SpeechContent
+import app.inkmaster.speech.SpeechReader
 import app.inkmaster.ui.components.AccentRule
 import app.inkmaster.ui.components.ConfirmDialog
 import app.inkmaster.ui.components.EmptyState
@@ -106,6 +108,7 @@ fun SentencePracticeScreen(
     bundle: ContentBundle,
     settings: AppSettings,
     progressById: Map<String, CharacterProgress>,
+    speech: SpeechReader,
     onRecord: (Character, CharacterScore, Boolean) -> PracticeOutcome,
     onBack: () -> Unit,
     onToggleGrid: () -> Unit
@@ -117,6 +120,7 @@ fun SentencePracticeScreen(
         sentence.characterIds.mapNotNull { bundle.character(it) }
     }
     val chips = remember(sentence.text, practiceChars) { buildSentenceChips(sentence, practiceChars) }
+    val spokenSentence = remember(sentence.text) { SpeechContent.sentence(sentence) }
     val levelShort = remember(bundle, sentence.levelId) {
         bundle.levels.firstOrNull { it.id == sentence.levelId }?.let { levelShortName(it) } ?: ""
     }
@@ -203,6 +207,12 @@ fun SentencePracticeScreen(
                 }
             },
             actions = {
+                val speaking = speech.speakingText == spokenSentence
+                InkIconButton(
+                    icon = if (speaking) InkIcons.Stop else InkIcons.Speaker,
+                    contentDescription = if (speaking) "Stop reading" else "Read sentence aloud",
+                    onClick = { speech.toggle(spokenSentence, settings.language) }
+                )
                 InkIconButton(
                     icon = if (showTranslation) InkIcons.EyeOff else InkIcons.Eye,
                     contentDescription = if (showTranslation) "Hide translation" else "Show translation",

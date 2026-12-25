@@ -49,6 +49,8 @@ import app.inkmaster.practice.PracticeToolbar
 import app.inkmaster.practice.PracticeWorkspace
 import app.inkmaster.practice.ScoreSheet
 import app.inkmaster.practice.rememberPracticeController
+import app.inkmaster.speech.SpeechContent
+import app.inkmaster.speech.SpeechReader
 import app.inkmaster.ui.components.AccentRule
 import app.inkmaster.ui.components.ConfirmDialog
 import app.inkmaster.ui.components.EmptyState
@@ -123,6 +125,7 @@ fun StoryReaderScreen(
     story: Story,
     bundle: ContentBundle,
     settings: AppSettings,
+    speech: SpeechReader,
     onBack: () -> Unit,
     onOpenWriter: () -> Unit
 ) {
@@ -136,6 +139,7 @@ fun StoryReaderScreen(
     }
     val revealed = remember(story.id) { mutableStateListOf<Int>() }
     val scrollState = rememberScrollState()
+    val spokenStory = remember(story) { SpeechContent.story(story) }
 
     Column(
         modifier = Modifier
@@ -163,6 +167,12 @@ fun StoryReaderScreen(
                 }
             },
             actions = {
+                val speaking = speech.speakingText == spokenStory
+                InkIconButton(
+                    icon = if (speaking) InkIcons.Stop else InkIcons.Speaker,
+                    contentDescription = if (speaking) "Stop reading" else "Read story aloud",
+                    onClick = { speech.toggle(spokenStory, settings.language) }
+                )
                 InkIconButton(
                     icon = InkIcons.Pen,
                     contentDescription = "Practice story",
@@ -389,13 +399,47 @@ fun StoryWriterScreen(
             title = {
                 Column {
                     Text("Practice story", style = MaterialTheme.typography.title, color = colors.ink)
-                    Text(
-                        story.title,
-                        style = MaterialTheme.typography.caption,
-                        color = colors.inkMuted,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
+                    Row(modifier = Modifier.fillMaxWidth()) {
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                story.title,
+                                style = MaterialTheme.typography.caption,
+                                color = colors.inkMuted,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        if (story.reviewedBy == null) {
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(50))
+                                    .background(colors.accentSoft)
+                                    .padding(horizontal = 8.dp, vertical = 2.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .padding(horizontal = 6.dp, vertical = 1.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Icon(
+                                        InkIcons.Info,
+                                        contentDescription = null,
+                                        tint = colors.onAccentSoft,
+                                        modifier = Modifier.size(12.dp)
+                                    )
+                                    Spacer(Modifier.width(4.dp))
+                                    Text(
+                                        text = "Unreviewed",
+                                        style = MaterialTheme.typography.caption.copy(
+                                            fontWeight = FontWeight.SemiBold
+                                        ),
+                                        color = colors.onAccentSoft,
+                                        maxLines = 1
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
             }
         )
