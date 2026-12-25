@@ -1013,6 +1013,32 @@ html[data-theme="dark"] .phone-island { background: #0B0A09; }
 .faq-item summary .icon { width: 17px; height: 17px; color: var(--ink-muted); transition: transform 0.2s ease; flex: none; }
 .faq-item[open] summary .icon { transform: rotate(90deg); color: var(--accent); }
 .faq-item p { padding: 0 28px 20px 2px; font-size: 0.9rem; line-height: 1.68; color: var(--ink-secondary); }
+.faq-item p a { color: var(--accent); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+
+/* About ----------------------------------------------------------------- */
+
+.about {
+  margin-top: 72px;
+  padding-top: 56px;
+  border-top: 1px solid var(--border);
+}
+.about .section-head { margin-bottom: 24px; }
+.about-copy {
+  max-width: 760px;
+  display: grid;
+  gap: 16px;
+  font-size: 1rem;
+  line-height: 1.7;
+  color: var(--ink-secondary);
+}
+.about-copy strong { color: var(--ink); font-weight: 600; }
+.about-copy a {
+  color: var(--accent);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.about-copy a:hover { color: var(--accent-strong); }
 
 /* Footer ---------------------------------------------------------------- */
 
